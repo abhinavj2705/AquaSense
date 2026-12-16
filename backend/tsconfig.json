@@ -1,0 +1,32 @@
+{
+  // AquaGuard AI backend — CommonJS build config.
+  // NOTE: "type": "commonjs" is set in package.json, so `module: nodenext`
+  // compiles .ts files as CommonJS and emits require() calls.
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "lib": ["es2022"],
+    "types": ["node"],
+
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    // verbatimModuleSyntax MUST stay off: it rejects ESM import syntax in
+    // CommonJS files (TS1295 / TS1287).
+    "verbatimModuleSyntax": false,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "sourceMap": true,
+    "declaration": false,
+    "noEmitOnError": true
+  },
+  "include": ["src"],
+  "exclude": ["node_modules", "dist", "test"]
+}

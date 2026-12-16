@@ -1,0 +1,19 @@
+# Dependencies & build output
+node_modules/
+dist/
+dist-test/
+coverage/
+
+# Environment & secrets — NEVER commit these
+.env
+.env.*
+!.env.example
+secrets/
+*serviceAccount*.json
+*service-account*.json
+
+# Logs & OS noise
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
