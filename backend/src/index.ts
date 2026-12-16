@@ -8,10 +8,21 @@ function main(): void {
     // eslint-disable-next-line no-console
     console.log('[firebase] Admin SDK initialized');
   } catch (err) {
-    // Non-fatal: health checks and validation still work. Firestore-backed
-    // routes will return 500 until credentials are provided.
+    // Never print credentials or credential contents.
+    const name = err instanceof Error ? err.name : 'Error';
+    const message = err instanceof Error ? err.message : 'unknown error';
+
+    if (env.NODE_ENV === 'production') {
+      // eslint-disable-next-line no-console
+      console.error(`[firebase] initialization failed (${name}); refusing to start in production.`);
+      process.exit(1);
+    }
+
+    // Development only: run degraded so local work and tests can continue.
     // eslint-disable-next-line no-console
-    console.warn(`[firebase] Not initialized: ${(err as Error).message}`);
+    console.warn(
+      `[firebase] not initialized (${name}): ${message}. Running in degraded mode (development only).`,
+    );
   }
 
   const app = createApp();

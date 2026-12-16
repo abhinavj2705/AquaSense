@@ -1,37 +1,115 @@
 import 'dotenv/config';
+import { existsSync } from 'node:fs';
 import { z } from 'zod';
+import { parseOrigins } from '../utils/origins';
 
 /**
  * Environment configuration.
  *
  * Server settings have safe defaults so the app (and tests) can boot without a
- * .env file. Firebase credentials are intentionally OPTIONAL here: they are
- * validated at Firebase init time (see lib/firebase.ts) so that health checks
- * and validation-only tests do not require secrets.
+ * .env file. Firebase credentials are optional in development but required in
+ * production (validated below, before the server starts).
+ *
+ * Security posture:
+ * - CORS has NO default allowlist; unset means cross-origin is denied.
+ * - `*` and empty allowlists are rejected in production.
+ * - Production requires Firebase credentials.
  */
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().max(65535).default(3000),
-  CORS_ORIGINS: z.string().default('*'),
+  // No default: absence means "deny cross-origin", never wildcard.
+  CORS_ORIGINS: z.string().optional(),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000),
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
+  WRITE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
+  // Safe default: do not trust proxy headers. Set explicitly for your platform.
+  TRUST_PROXY: z.string().default('false'),
+  READINESS_TIMEOUT_MS: z.coerce.number().int().positive().default(3000),
 
-  // Firebase Admin credentials — exactly one source is required at runtime.
+  // Firebase Admin credentials — exactly one source is required in production.
   FIREBASE_PROJECT_ID: z.string().min(1).optional(),
   GOOGLE_APPLICATION_CREDENTIALS: z.string().min(1).optional(),
   FIREBASE_SERVICE_ACCOUNT: z.string().min(1).optional(),
 });
 
-const parsed = envSchema.safeParse(process.env);
+export type Env = z.infer<typeof envSchema>;
 
-if (!parsed.success) {
-  const details = parsed.error.issues
-    .map((issue) => ` - ${issue.path.join('.') || '(root)'}: ${issue.message}`)
-    .join('\n');
-  // Fail fast: a misconfigured environment must not boot a half-working server.
-  console.error(`Invalid environment configuration:\n${details}`);
-  process.exit(1);
+export class EnvValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'EnvValidationError';
+  }
 }
 
-export const env = parsed.data;
-export type Env = typeof env;
+export type TrustProxySetting = boolean | number | string;
+
+/** Parse TRUST_PROXY into a value Express accepts. Default is `false` (safe). */
+export function parseTrustProxy(raw: string): TrustProxySetting {
+  const value = raw.trim();
+  if (value === '' || value.toLowerCase() === 'false') {
+    return false;
+  }
+  if (value.toLowerCase() === 'true') {
+    return true;
+  }
+  if (/^\d+$/.test(value)) {
+    return Number(value);
+  }
+  return value;
+}
+
+export function validateEnv(raw: NodeJS.ProcessEnv): Env {
+  const parsed = envSchema.safeParse(raw);
+  if (!parsed.success) {
+    const details = parsed.error.issues
+      .map((issue) => ` - ${issue.path.join('.') || '(root)'}: ${issue.message}`)
+      .join('\n');
+    throw new EnvValidationError(`Invalid environment configuration:\n${details}`);
+  }
+
+  const data = parsed.data;
+
+  if (data.NODE_ENV === 'production') {
+    const origins = parseOrigins(data.CORS_ORIGINS);
+    if (origins.length === 0) {
+      throw new EnvValidationError(
+        'Production requires CORS_ORIGINS to list at least one explicit allowed origin.',
+      );
+    }
+    if (origins.includes('*')) {
+      throw new EnvValidationError('CORS_ORIGINS must not contain "*" in production.');
+    }
+    if (!data.FIREBASE_SERVICE_ACCOUNT && !data.GOOGLE_APPLICATION_CREDENTIALS) {
+      throw new EnvValidationError(
+        'Production requires Firebase credentials (FIREBASE_SERVICE_ACCOUNT or GOOGLE_APPLICATION_CREDENTIALS).',
+      );
+    }
+    // Validate the credential *path* before startup; the file is parsed and
+    // validated eagerly during Firebase initialisation as well. The path is
+    // not sensitive, but it is also never echoed here.
+    if (
+      !data.FIREBASE_SERVICE_ACCOUNT &&
+      data.GOOGLE_APPLICATION_CREDENTIALS &&
+      !existsSync(data.GOOGLE_APPLICATION_CREDENTIALS)
+    ) {
+      throw new EnvValidationError(
+        'GOOGLE_APPLICATION_CREDENTIALS must point to an existing service account file.',
+      );
+    }
+  }
+
+  return data;
+}
+
+function loadEnv(): Env {
+  try {
+    return validateEnv(process.env);
+  } catch (err) {
+    // Print only the validation summary; never print env values/credentials.
+    console.error(err instanceof Error ? err.message : 'Invalid environment configuration.');
+    process.exit(1);
+  }
+}
+
+export const env = loadEnv();

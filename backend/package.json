@@ -8,7 +8,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.test.json",
-    "test": "tsx --test test/health.test.ts test/validation.test.ts"
+    "test": "tsx --test test/health.test.ts test/validation.test.ts test/errors.test.ts test/cors.test.ts test/readiness.test.ts test/ratelimit.test.ts test/ratelimit.write.test.ts test/env.test.ts test/sensors.atomic.test.ts"
   },
   "keywords": [],
   "author": "",

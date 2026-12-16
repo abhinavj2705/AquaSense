@@ -1,23 +1,25 @@
 import express from 'express';
 import helmet from 'helmet';
 import cors, { type CorsOptions } from 'cors';
-import { rateLimit } from 'express-rate-limit';
-import { env } from './config/env';
+import { env, parseTrustProxy } from './config/env';
+import { parseOrigins } from './utils/origins';
 import { healthRouter } from './modules/health/routes';
 import { zonesRouter } from './modules/zones/routes';
 import { sensorsRouter } from './modules/sensors/routes';
+import { apiLimiter } from './middleware/rateLimit';
 import { notFound } from './middleware/notFound';
 import { errorHandler } from './middleware/errorHandler';
 
-function buildCorsOrigin(raw: string): CorsOptions['origin'] {
-  const trimmed = raw.trim();
-  if (trimmed === '*') {
+function buildCorsOrigin(raw: string | undefined): CorsOptions['origin'] {
+  const origins = parseOrigins(raw);
+  // Empty allowlist disables cross-origin access (no silent wildcard).
+  if (origins.length === 0) {
+    return false;
+  }
+  if (origins.includes('*')) {
     return '*';
   }
-  return trimmed
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter((origin) => origin.length > 0);
+  return origins;
 }
 
 /**
@@ -28,21 +30,19 @@ export function createApp(): express.Express {
   const app = express();
 
   app.disable('x-powered-by');
+  // Explicit, environment-controlled proxy trust. Defaults to false.
+  app.set('trust proxy', parseTrustProxy(env.TRUST_PROXY));
+
   app.use(helmet());
   app.use(cors({ origin: buildCorsOrigin(env.CORS_ORIGINS) }));
-  app.use(
-    rateLimit({
-      windowMs: env.RATE_LIMIT_WINDOW_MS,
-      limit: env.RATE_LIMIT_MAX,
-      standardHeaders: 'draft-7',
-      legacyHeaders: false,
-    }),
-  );
   app.use(express.json({ limit: '100kb' }));
 
+  // Health/readiness are mounted before the API limiter so platform probes do
+  // not consume the client request budget (and are never rate-limited).
   app.use('/api', healthRouter);
-  app.use('/api/zones', zonesRouter);
-  app.use('/api/sensors', sensorsRouter);
+
+  app.use('/api/zones', apiLimiter, zonesRouter);
+  app.use('/api/sensors', apiLimiter, sensorsRouter);
 
   app.use(notFound);
   app.use(errorHandler);
