@@ -20,6 +20,8 @@ the same API a device would use.
 
 ## Features
 
+- Public landing page, sign-in and create-account pages, draft legal pages.
+- Private complaint and repair attachments, with a Cloudflare R2 backend.
 - Zones, sensors, reading ingestion with duplicate protection.
 - Threshold-and-baseline leak detection with an alert lifecycle
   (active, acknowledged, resolved). This is a rule-based heuristic, not AI.
@@ -46,9 +48,11 @@ A **region** is the set of zones assigned to a user.
 | Area | Used |
 |---|---|
 | Frontend | React 19, TypeScript 7, Vite 8. Hash routing; no router or state library |
-| Styling | Plain CSS (`frontend/src/styles.css`); no UI kit |
+| Styling | Plain CSS with design tokens (`frontend/src/styles.css`), light and slate dark themes; no Tailwind or UI kit |
+| Font | Inter, self-hosted through `@fontsource-variable/inter` |
 | Charts | Hand-written SVG and CSS; no chart library |
 | Backend | Node.js, Express 5, TypeScript 7 |
+| File storage | Cloudflare R2 S3-compatible API, requests signed with `aws4fetch` |
 | Validation and security | Zod, Helmet, CORS, express-rate-limit |
 | Database | Cloud Firestore through `firebase-admin` |
 | Authentication | Firebase Authentication (Google); `firebase` web SDK, ID tokens verified by the Admin SDK |
@@ -57,6 +61,25 @@ A **region** is the set of zones assigned to a user.
 | Tooling | npm, TypeScript compiler, `tsx`, Vite |
 
 There are no other external services, maps or AI integrations.
+
+## Pages and sign-in flow
+
+| Address | Page |
+|---|---|
+| `#/` | Landing page, the first screen for everyone |
+| `#/signin`, `#/register` | Sign In and Create Account |
+| `#/terms`, `#/privacy` | Terms of Service and Privacy Policy |
+| Anything else | The application, behind the sign-in check |
+
+Both account pages use the same Google sign-in: a first sign-in creates a
+`PENDING` account, an administrator approves it, and the person lands on their
+role's dashboard. In the local demonstration, Google is switched off. **Sign In**
+offers ready-made identities and **Create Account** makes a new pending one from a
+name. That is simulated, exists only in `backend/test/support/demoServer.ts`, and
+the real server has no such route.
+
+The legal texts are **drafts that have had no legal review**. Review them and fill
+in the contact placeholders before any public launch.
 
 ## Architecture
 
@@ -77,13 +100,13 @@ client access.
 backend/
   src/
     config/ lib/ middleware/ types/ utils/
-    modules/     alerts auth complaints detection-events health readings sensors zones
+    modules/     alerts auth complaints detection-events files health readings sensors zones
   test/          unit and API tests; support/ holds the demo server and fakes
   firestore.indexes.json  firestore.rules  firebase.json
 frontend/
   src/
     app/         App and Layout
-    features/    alerts analytics auth complaints dashboard network simulator users
+    features/    alerts analytics auth complaints dashboard network preview public simulator users
     shared/      api/ components/ lib/
   test/
 scripts/         dev launcher, smoke check
@@ -97,6 +120,42 @@ Node.js 22.18 or newer (developed on 26.1.0) and npm.
 ```powershell
 npm run setup
 ```
+
+## Interface
+
+Colours and spacing follow the project's HTML design reference. Both themes are
+variable sets at the top of `styles.css`; the choice is kept in the browser.
+
+- Shell: `app/Layout`, `Sidebar` (a drawer below 1024 px), `Search`,
+  `Notifications`, `ThemeToggle`.
+- Shared pieces: `StatCard`, `Card`, `Table`, `Badge`, `Breakdown`,
+  `ActivityFeed`, `EmptyState`, `Async`, and the charts.
+- Sidebar groups: Command Centre, City Infrastructure, Water Intelligence,
+  Field Operations, Administration. The reference's Conservation and Impact
+  section is not built because there is no savings or distribution data.
+- Notifications and search are built from records the role can already read;
+  there is no notification service.
+- **Dashboard preview** (Super Admin) shows each role's layout without data and
+  without changing anyone's access.
+
+## File storage
+
+```
+browser ──file bytes + ID token──▶ API ──checks──▶ private R2 bucket
+                                        └──▶ metadata on the complaint record
+```
+
+- JPEG, PNG, WebP or PDF, decided from the file's contents; 5 MB per file, 10 per
+  complaint. The server generates the name and object key.
+- Citizens add to their own open complaints; the assigned Worker adds repair
+  photos after accepting; managers in the region add documents.
+- Downloads go through the API with the same access check. There are no public or
+  pre-signed links, and citizens cannot fetch internal files.
+- Without R2 settings the real server refuses uploads with
+  `STORAGE_UNAVAILABLE`. Demo mode keeps files in memory.
+- **Never tested against a real R2 bucket.** To try it, create a private bucket
+  and an API token limited to it, then set the `R2_*` variables. No browser CORS
+  rule is needed because the browser never talks to R2.
 
 ## Running
 
@@ -133,6 +192,9 @@ Demo mode needs none. Never commit `.env` files or key files.
 | `FIREBASE_PROJECT_ID` | Firebase project | `your-project-id` |
 | `SUPER_ADMIN_BOOTSTRAP_EMAIL` | Google address of the first Super Admin | `admin@example.com` |
 | `DEVICE_API_KEY` | Key devices send; at least 24 characters. **Secret** | `<random string>` |
+| `R2_ACCOUNT_ID`, `R2_BUCKET` | Cloudflare account and private bucket | `<account id>`, `aquasense-files` |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | R2 API token. **Secret, backend only** | `<key>` |
+| `R2_ENDPOINT` | Optional override | `https://<account id>.r2.cloudflarestorage.com` |
 | `HOST`, `PORT` | Listen address | `127.0.0.1`, `3000` |
 | `NODE_ENV` | `production` requires credentials and CORS origins | `development` |
 | `CORS_ORIGINS` | Allowed origins, comma-separated | unset (denied) |
@@ -181,6 +243,9 @@ an approved account (`/me` accepts any signed-in account).
 | `POST /complaints` | Citizen |
 | `PATCH /complaints/:id` | Assigned Worker, or Super Admin, Admin, Region Officer |
 
+| `POST /complaints/:id/files` | Citizen (own), assigned Worker, managers in region |
+| `GET /complaints/:id/files/:fileId` | Anyone who can see the complaint; citizens only their own uploads |
+
 Success is `{ "data": ... }`; failure is `{ "error": { "code", "message" } }`.
 Reading ingestion and detection are described in [backend/README.md](backend/README.md).
 
@@ -223,7 +288,8 @@ npm run smoke
 | Roles, approval, region limits, complaints | Working in demo mode, covered by automated tests |
 | Google sign-in | Built, **never run against Firebase** (not configured) |
 | Real Firestore, indexes, rules, emulator tests | **Not verified, not deployed** |
-| Repair photo upload | Not built (no storage configured) |
+| Landing, account and legal pages | Built; legal text is a draft |
+| Attachments | Working in demo mode; **R2 never tested live** |
 | Water advisories, notifications, nearby offices | Not built (no verified data) |
 | Pipeline source-to-destination map | Not built (no route data provided) |
 | Physical devices | Not built |
@@ -233,12 +299,14 @@ npm run smoke
 - Demo data resets on restart.
 - Lists are unpaginated or capped: users and complaints 500, history views 1000.
 - All devices share one key.
+- Files are not virus-scanned, cannot be deleted from the app, and photo
+  metadata (including GPS) is not stripped.
 - Alert acknowledgement and complaint changes are not in the audit log
   (complaints keep their own history).
 - Any Admin can see and approve pending accounts, which have no region yet.
 - Sensor "online" status is set at registration and does not track connectivity.
-- Next: connect Firebase and test sign-in end to end, deploy indexes, add photo
-  storage, then the map once route data exists.
+- Next: connect Firebase and test sign-in end to end, deploy indexes, test R2
+  with a real bucket, then the map once route data exists.
 
 ## Security considerations
 

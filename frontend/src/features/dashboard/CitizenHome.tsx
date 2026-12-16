@@ -1,3 +1,4 @@
+import { useUser } from '../auth/AuthGate.tsx';
 import { api } from '../../shared/api/index.ts';
 import type { Complaint } from '../../shared/api/types.ts';
 import { CreateForm, Field } from '../../shared/components/CreateForm.tsx';
@@ -6,18 +7,19 @@ import { useApi } from '../../shared/lib/useApi.ts';
 import { ComplaintCard, isOpen } from '../complaints/parts.tsx';
 
 export function CitizenHome() {
+  const { name } = useUser();
   const complaints = useApi(api.complaints);
   const areas = useApi(api.areas);
   const options = areas.data?.data ?? [];
 
   return (
     <>
-      <PageHeader title="Citizen services" subtitle="Report a water problem and follow its progress">
+      <PageHeader title="Citizen services" subtitle={`Welcome, ${name}. Report a water problem and follow its progress.`}>
         <button onClick={() => { complaints.refresh(); areas.refresh(); }}>Refresh</button>
       </PageHeader>
       <div className="grid-cards">
-        <StatCard label="Open complaints" value={complaints.data?.data.filter(isOpen).length ?? '…'} />
-        <StatCard label="Resolved" value={complaints.data?.data.filter((c) => c.status === 'verified').length ?? '…'} />
+        <StatCard icon="complaints" label="Open complaints" value={complaints.data?.data.filter(isOpen).length ?? '…'} />
+        <StatCard icon="check" label="Resolved" value={complaints.data?.data.filter((c) => c.status === 'verified').length ?? '…'} />
       </div>
       <CreateForm
         title="Report a water issue"
@@ -54,7 +56,14 @@ export function CitizenHome() {
           data.length === 0 ? (
             <Card><EmptyState title="No complaints yet" hint="Reports you submit appear here with their status." /></Card>
           ) : (
-            <div className="grid-two">{data.map((c) => <ComplaintCard key={c.id} complaint={c} />)}</div>
+            <div className="grid-two">{data.map((c) => (
+              <ComplaintCard
+                key={c.id}
+                complaint={c}
+                add={isOpen(c) ? 'Attach a photo or document' : undefined}
+                onUploaded={complaints.refresh}
+              />
+            ))}</div>
           )}
       </Async>
       <Card title="Advisories and nearby offices">

@@ -88,8 +88,8 @@ export function createClient(
       request<{ data: User }>(`/users/${encodeURIComponent(uid)}/access`, {}, 'PATCH', input),
     audit: () => request<{ data: AuditEntry[] }>('/audit'),
     demoPersonas: () => request<{ data: { id: string; name: string }[] }>('/demo/personas'),
-    demoSignIn: (persona: string) =>
-      request<{ data: { token: string } }>('/demo/session', {}, 'POST', { persona }),
+    demoSignIn: (persona: string, name?: string) =>
+      request<{ data: { token: string } }>('/demo/session', {}, 'POST', { persona, name }),
     areas: () => request<{ data: Area[] }>('/areas'),
     workers: () => request<{ data: Worker[] }>('/workers'),
     complaints: () => request<{ data: Complaint[] }>('/complaints'),

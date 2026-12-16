@@ -76,7 +76,21 @@ async function main(): Promise<void> {
     res.json({ data: personas.map(([id, name]) => ({ id, name })) });
   });
   demo.post('/api/demo/session', express.json(), (req, res) => {
-    const persona = personas.find(([id]) => id === (req.body as { persona?: unknown })?.persona);
+    const body = req.body as { persona?: unknown; name?: unknown };
+    // "Create account" in the demo: a new identity that starts out PENDING.
+    if (body?.persona === 'new') {
+      const applicant = String(body.name ?? '').trim().slice(0, 60);
+      if (!applicant) {
+        res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Enter a name' } });
+        return;
+      }
+      const uid = `demo-${randomUUID()}`;
+      const token = randomUUID();
+      identities.set(token, { uid, email: `${uid.slice(5, 13)}@demo.invalid`, name: applicant });
+      res.json({ data: { token } });
+      return;
+    }
+    const persona = personas.find(([id]) => id === body?.persona);
     if (!persona) {
       res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Unknown demo identity' } });
       return;
@@ -86,8 +100,14 @@ async function main(): Promise<void> {
     identities.set(token, { uid: `demo-${id}`, email: `${id}@demo.invalid`, name });
     res.json({ data: { token } });
   });
+  const objects = new Map<string, Buffer>();
   demo.use(
     createApp({
+      // In memory, like the database: nothing reaches Cloudflare.
+      files: {
+        put: async (key, body) => void objects.set(key, body),
+        get: async (key) => objects.get(key)!,
+      },
       verifyToken: async (token) => {
         const identity = identities.get(token);
         if (!identity) throw new HttpError(401, 'UNAUTHENTICATED', 'Sign in to continue');

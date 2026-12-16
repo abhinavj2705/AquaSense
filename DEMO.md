@@ -60,6 +60,12 @@ To run it again: switch to Normal for one reading, then back to High flow.
 - A run stops after 100 readings (about 8 minutes at 5 s).
 - While an alert is open, more abnormal readings raise no new alert.
 
+Start at the landing page and choose **Sign In**. To show approval, choose
+**Create Account**, enter a name, then sign in as Super Admin and approve it under
+Users.
+
+Attachments can be added to open complaints; in the demo they stay in memory.
+
 ## Complaint walkthrough (about 2 minutes)
 
 Sign out between identities.
@@ -135,7 +141,7 @@ deploy the demo. Never commit `.env` or key files.
 
 - No real hardware or ESP32 firmware. All devices share one key.
 - Acknowledging and resolving alerts is not written to the audit log.
-- No photo upload, advisories, pipeline map or office finder yet.
+- Attachments are not stored in the cloud; no advisories, pipeline map or office finder yet.
 - Real Firestore, emulator tests, index deployment and security rules are unverified.
 - No AI model: detection is a threshold-and-baseline heuristic. No Gemini integration.
 - No notifications (email, SMS, push), maps, or work orders.

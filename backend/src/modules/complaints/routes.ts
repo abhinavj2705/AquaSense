@@ -42,7 +42,9 @@ export function createComplaintsRouter(authenticate: RequestHandler): Router {
   });
   router.patch('/complaints/:id', writeLimiter, ...signedIn, async (req, res) => {
     const id = documentIdSchema.parse(req.params['id']);
-    res.json({ data: await changeComplaint(principalOf(res), id, changeSchema.parse(req.body)) });
+    const principal = principalOf(res);
+    const changed = await changeComplaint(principal, id, changeSchema.parse(req.body));
+    res.json({ data: forViewer(principal, changed) });
   });
   return router;
 }

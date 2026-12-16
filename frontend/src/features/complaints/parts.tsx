@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import type { Complaint, ComplaintChange, ComplaintStatus } from '../../shared/api/types.ts';
+import { Files } from './Files.tsx';
 import { api } from '../../shared/api/index.ts';
 
 export const STATUS_LABELS: Record<ComplaintStatus, string> = {
@@ -26,7 +27,12 @@ export const isOpen = (c: Complaint) => c.status !== 'verified' && c.status !== 
 export const when = (at: string) => new Date(at).toLocaleString();
 
 /** One complaint with its history; `children` are the actions for this viewer. */
-export function ComplaintCard({ complaint: c, children }: { complaint: Complaint; children?: ReactNode }) {
+export function ComplaintCard({ complaint: c, children, add, onUploaded }: {
+  complaint: Complaint;
+  children?: ReactNode;
+  add?: string | undefined;
+  onUploaded?: () => void;
+}) {
   return (
     <section className="card complaint">
       <p className="row">
@@ -48,6 +54,7 @@ export function ComplaintCard({ complaint: c, children }: { complaint: Complaint
           ))}
         </ol>
       </details>
+      <Files complaint={c} add={add} onUploaded={onUploaded} />
       {children}
     </section>
   );

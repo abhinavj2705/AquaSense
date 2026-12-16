@@ -1,4 +1,8 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
+import { AuthPage } from '../features/public/AuthPage.tsx';
+import { Landing } from '../features/public/Landing.tsx';
+import { Privacy, Terms } from '../features/public/Legal.tsx';
+import { PublicShell } from '../features/public/PublicShell.tsx';
 import { AuthGate, useUser } from '../features/auth/AuthGate.tsx';
 import { Layout } from './Layout.tsx';
 import { Card, EmptyState, PageHeader } from '../shared/components/ui.tsx';
@@ -13,6 +17,7 @@ import { WorkerHome } from '../features/dashboard/WorkerHome.tsx';
 import { Complaints } from '../features/complaints/Complaints.tsx';
 import { Sensors } from '../features/network/Sensors.tsx';
 import { Simulator } from '../features/simulator/Simulator.tsx';
+import { Preview } from '../features/preview/Preview.tsx';
 import { Users } from '../features/users/Users.tsx';
 import { Zones } from '../features/network/Zones.tsx';
 
@@ -27,6 +32,7 @@ const PAGES: Record<RoutePath, () => React.JSX.Element> = {
   simulator: Simulator,
   users: Users,
   audit: Audit,
+  preview: Preview,
 };
 
 function Home() {
@@ -53,7 +59,29 @@ function Routed() {
   );
 }
 
+/** Pages anyone may open. Every other address goes through the sign-in gate. */
+const PUBLIC: Record<string, () => React.JSX.Element> = {
+  '': Landing,
+  signin: () => <AuthPage key="signin" mode="signin" />,
+  register: () => <AuthPage key="register" mode="register" />,
+  terms: Terms,
+  privacy: Privacy,
+};
+
 export function App() {
+  const hash = useSyncExternalStore(hashStore.subscribe, hashStore.get);
+  const name = hash.split('/')[1] ?? '';
+  const Public = Object.hasOwn(PUBLIC, name) ? PUBLIC[name] : undefined;
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [Public]);
+  if (Public) {
+    return (
+      <PublicShell>
+        <Public />
+      </PublicShell>
+    );
+  }
   return (
     <AuthGate>
       <Routed />

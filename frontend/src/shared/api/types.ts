@@ -200,6 +200,7 @@ export interface Complaint {
   workerUid: string | null;
   workerName: string | null;
   updates: { status: ComplaintStatus; at: string; byRole: string; note: string | null }[];
+  files?: Attachment[];
   createdAt: string;
   updatedAt: string;
 }
@@ -227,4 +228,13 @@ export interface Worker {
   uid: string;
   name: string;
   zoneIds: string[];
+}
+
+export interface Attachment {
+  id: string;
+  kind: 'report' | 'repair' | 'document';
+  name: string;
+  type: string;
+  size: number;
+  uploadedAt: string;
 }

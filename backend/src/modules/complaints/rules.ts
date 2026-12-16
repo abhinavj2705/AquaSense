@@ -22,7 +22,21 @@ export interface ComplaintUpdate {
   note: string | null;
 }
 
+export interface Attachment {
+  id: string;
+  /** report: from the citizen; repair: from the worker; document: from a manager. */
+  kind: 'report' | 'repair' | 'document';
+  name: string;
+  type: string;
+  size: number;
+  /** Object key in storage. Never sent to clients. */
+  key: string;
+  uploadedBy: string;
+  uploadedAt: string;
+}
+
 export interface Complaint {
+  files?: Attachment[];
   id: string;
   citizenUid: string;
   category: (typeof CATEGORIES)[number];
@@ -82,10 +96,15 @@ export function nextStatus(
  * What a citizen is shown: progress, not internal operations. No staff identity
  * and no staff notes, except the reason for a rejection.
  */
-export function forViewer(principal: Principal, complaint: Complaint): Complaint {
-  if (principal.role !== 'CITIZEN') return complaint;
+export function forViewer(principal: Principal, complaint: Complaint) {
+  // Storage keys and uploader ids stay on the server.
+  const shown = (complaint.files ?? [])
+    .filter((file) => principal.role !== 'CITIZEN' || file.kind === 'report')
+    .map(({ key: _key, uploadedBy: _by, ...file }) => file);
+  if (principal.role !== 'CITIZEN') return { ...complaint, files: shown };
   return {
     ...complaint,
+    files: shown,
     workerUid: null,
     workerName: null,
     updates: complaint.updates.map((update) => ({

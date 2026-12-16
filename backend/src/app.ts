@@ -14,6 +14,8 @@ import { createAlertsRouter } from './modules/alerts/routes';
 import type { AlertsService } from './modules/alerts/service';
 import { createAuthenticate, deviceOrUser, requireApproved } from './modules/auth/middleware';
 import { createAuthRouter } from './modules/auth/routes';
+import { storeFromEnv, type FileStore } from './lib/fileStore';
+import { createFilesRouter } from './modules/files/routes';
 import { createComplaintsRouter } from './modules/complaints/routes';
 import { verifyFirebaseToken, type VerifyToken } from './modules/auth/verify';
 import { apiLimiter } from './middleware/rateLimit';
@@ -24,6 +26,8 @@ export interface AppServices {
   readings?: ReadingsService;
   detectionEvents?: DetectionEventsService;
   alerts?: AlertsService;
+  /** Attachment storage. Defaults to R2 when configured, otherwise none. */
+  files?: FileStore | null;
   /** How sign-in tokens are checked. Defaults to Firebase. */
   verifyToken?: VerifyToken;
   /** Replaces authentication altogether. For tests of other behaviour only. */
@@ -67,6 +71,10 @@ export function createApp(services: AppServices = {}): express.Express {
   app.use('/api', createAuthRouter(authenticate));
 
   app.use('/api', createComplaintsRouter(authenticate));
+  app.use(
+    '/api',
+    createFilesRouter(authenticate, services.files === undefined ? storeFromEnv() : services.files),
+  );
 
   // More specific sensor route must be mounted before /api/sensors.
   app.use(

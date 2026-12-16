@@ -2,7 +2,7 @@ import type { Firestore, Query } from 'firebase-admin/firestore';
 import { getDbOrHttp } from '../../lib/db';
 import { HttpError } from '../../utils/httpError';
 import type { Principal } from '../auth/policy';
-import { nextStatus, type Action, type Complaint } from './rules';
+import { nextStatus, type Action, type Attachment, type Complaint } from './rules';
 
 const COMPLAINTS = 'complaints';
 
@@ -25,6 +25,37 @@ export async function listComplaints(principal: Principal): Promise<Complaint[]>
     .map((doc) => ({ ...(doc.data() as Omit<Complaint, 'id'>), id: doc.id }))
     .filter((c) => principal.role !== 'WORKER' || principal.zoneIds.includes(c.zoneId))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/** One complaint, only if this person may see it. Otherwise it does not exist. */
+export async function getComplaint(principal: Principal, id: string): Promise<Complaint> {
+  const snap = await getDbOrHttp().collection(COMPLAINTS).doc(id).get();
+  if (!snap.exists) throw notFound();
+  const complaint = { ...(snap.data() as Omit<Complaint, 'id'>), id };
+  const inRegion = principal.zoneIds.includes(complaint.zoneId);
+  const visible =
+    principal.role === 'SUPER_ADMIN' ||
+    (principal.role === 'CITIZEN' && complaint.citizenUid === principal.uid) ||
+    (principal.role === 'WORKER' && complaint.workerUid === principal.uid && inRegion) ||
+    ((principal.role === 'ADMIN' || principal.role === 'REGION_OFFICER') && inRegion);
+  if (!visible) throw notFound();
+  return complaint;
+}
+
+export async function addAttachment(
+  db: Firestore,
+  id: string,
+  attachment: Attachment,
+  limit: number,
+): Promise<void> {
+  await db.runTransaction(async (tx) => {
+    const ref = db.collection(COMPLAINTS).doc(id);
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw notFound();
+    const files = (snap.data()?.['files'] as Attachment[] | undefined) ?? [];
+    if (files.length >= limit) throw new HttpError(409, 'TOO_MANY_FILES', `At most ${limit} files per complaint`);
+    tx.update(ref, { files: [...files, attachment] });
+  });
 }
 
 export async function createComplaint(

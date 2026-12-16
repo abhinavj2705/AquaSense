@@ -15,7 +15,7 @@ function Triage({ complaint: c, workers, onDone }: { complaint: Complaint; worke
   const needsNote = c.status === 'submitted' || c.status === 'completed';
 
   return (
-    <ComplaintCard complaint={c}>
+    <ComplaintCard complaint={c} add={isOpen(c) ? 'Attach a document' : undefined} onUploaded={onDone}>
       {assignable && (
         <div className="fields">
           <label className="field">
@@ -80,7 +80,7 @@ export function Complaints() {
           ) : (
             <div className="grid-two">
               {shown.map((c) => (
-                <Triage key={`${c.id}-${c.updatedAt}`} complaint={c} workers={workers.data?.data ?? []} onDone={refresh} />
+                <Triage key={`${c.id}-${c.updatedAt}-${c.files?.length}`} complaint={c} workers={workers.data?.data ?? []} onDone={refresh} />
               ))}
             </div>
           );

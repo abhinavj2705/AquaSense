@@ -3,7 +3,7 @@ import { ApiError } from '../../shared/api/client.ts';
 import { api } from '../../shared/api/index.ts';
 import type { User } from '../../shared/api/types.ts';
 import type { Role } from '../../shared/lib/access.ts';
-import { getToken, googleConfigured, signInWithGoogle, signOut, useDemoToken } from './session.ts';
+import { getToken, signOut } from './session.ts';
 
 export type ActiveUser = User & { role: Role };
 
@@ -30,9 +30,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
     }
   }, []);
   useEffect(() => void check(), [check]);
+  useEffect(() => {
+    if (state.kind === 'signedOut') location.replace('#/signin');
+  }, [state.kind]);
 
-  if (state.kind === 'loading') return <Screen title="Checking your sign-in…" />;
-  if (state.kind === 'signedOut') return <SignIn onSignedIn={check} />;
+  if (state.kind === 'loading' || state.kind === 'signedOut') return <Screen title="Checking your sign-in…" />;
   if (state.kind === 'error') {
     return (
       <Screen title="Sign-in is not available">
@@ -76,56 +78,5 @@ export function Screen({ title, children }: { title: string; children?: ReactNod
         <p className="muted disclaimer">Prototype. Not an official government service.</p>
       </section>
     </main>
-  );
-}
-
-function SignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
-  const [demo, setDemo] = useState<{ id: string; name: string }[] | null>(null);
-  const [message, setMessage] = useState('');
-
-  // Demo identities exist only when the in-memory demo server says it is one.
-  useEffect(() => {
-    api
-      .ready()
-      .then(async ({ data }) => {
-        if (data.storage === 'in-memory') setDemo((await api.demoPersonas()).data);
-      })
-      .catch(() => undefined);
-  }, []);
-
-  const attempt = (work: () => Promise<void>) => async () => {
-    setMessage('');
-    try {
-      await work();
-      await onSignedIn();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Sign-in failed');
-    }
-  };
-
-  return (
-    <Screen title="Sign in">
-      {googleConfigured ? (
-        <button className="primary" onClick={attempt(signInWithGoogle)}>Sign in with Google</button>
-      ) : (
-        <p>Google sign-in is not configured in this installation.</p>
-      )}
-      {demo && (
-        <>
-          <p><span className="tag">DEMO MODE</span> Choose a demo identity. This is not Google sign-in, and data resets on restart.</p>
-          <div className="choices">
-            {demo.map((persona) => (
-              <button
-                key={persona.id}
-                onClick={attempt(async () => useDemoToken((await api.demoSignIn(persona.id)).data.token))}
-              >
-                {persona.name}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-      {message && <p className="notice critical" role="alert">{message}</p>}
-    </Screen>
   );
 }

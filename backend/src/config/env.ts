@@ -25,6 +25,12 @@ const envSchema = z.object({
   SUPER_ADMIN_BOOTSTRAP_EMAIL: z.email().optional(),
   // Sent by devices as X-Device-Key to post readings. Unset: no device can post.
   DEVICE_API_KEY: z.string().min(24, 'must be at least 24 characters').optional(),
+  // Cloudflare R2 (private bucket). Backend only. All unset: uploads are off.
+  R2_ACCOUNT_ID: z.string().min(1).optional(),
+  R2_ENDPOINT: z.url().optional(),
+  R2_BUCKET: z.string().min(1).optional(),
+  R2_ACCESS_KEY_ID: z.string().min(1).optional(),
+  R2_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   // No default: absence means "deny cross-origin", never wildcard.
   CORS_ORIGINS: z.string().optional(),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000),

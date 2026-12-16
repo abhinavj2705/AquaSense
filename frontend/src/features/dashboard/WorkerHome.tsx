@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useUser } from '../auth/AuthGate.tsx';
 import { api } from '../../shared/api/index.ts';
 import type { Complaint } from '../../shared/api/types.ts';
 import { Async, Card, EmptyState, PageHeader, StatCard } from '../../shared/components/ui.tsx';
@@ -11,7 +12,11 @@ function Job({ job, onDone }: { job: Complaint; onDone: () => void }) {
   const { change, busy, error } = useChange(onDone);
   const [note, setNote] = useState('');
   return (
-    <ComplaintCard complaint={job}>
+    <ComplaintCard
+      complaint={job}
+      add={job.status === 'accepted' || job.status === 'in_progress' ? 'Add a repair photo' : undefined}
+      onUploaded={onDone}
+    >
       {job.status === 'assigned' && (
         <button className="primary" disabled={busy} onClick={() => change(job.id, { action: 'accept' })}>Accept work</button>
       )}
@@ -24,7 +29,6 @@ function Job({ job, onDone }: { job: Complaint; onDone: () => void }) {
             <span>Repair notes (required)</span>
             <textarea rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
-          <p className="muted">Photo upload is not available: file storage is not configured.</p>
           <button className="primary" disabled={busy || !note.trim()} onClick={() => change(job.id, { action: 'complete', note })}>
             Mark complete
           </button>
@@ -36,10 +40,11 @@ function Job({ job, onDone }: { job: Complaint; onDone: () => void }) {
 }
 
 export function WorkerHome() {
+  const { name } = useUser();
   const jobs = useApi(api.complaints);
   return (
     <>
-      <PageHeader title="My work" subtitle="Tasks assigned to you, most urgent first">
+      <PageHeader title="My work" subtitle={`Welcome, ${name}. Tasks assigned to you, most urgent first.`}>
         <button onClick={jobs.refresh}>Refresh</button>
       </PageHeader>
       <Async result={jobs}>
@@ -49,12 +54,12 @@ export function WorkerHome() {
           return (
             <>
               <div className="grid-cards">
-                <StatCard label="To do" value={active.length} />
-                <StatCard label="High priority" value={active.filter((c) => c.priority === 'high').length} />
-                <StatCard label="Submitted or closed" value={history.length} />
+                <StatCard icon="complaints" label="To do" value={active.length} />
+                <StatCard icon="alerts" label="High priority" value={active.filter((c) => c.priority === 'high').length} />
+                <StatCard icon="check" label="Submitted or closed" value={history.length} />
               </div>
               {active.length === 0 && <Card><EmptyState title="No work assigned" hint="Your supervisor assigns tasks to you." /></Card>}
-              <div className="grid-two">{active.map((c) => <Job key={`${c.id}-${c.updatedAt}`} job={c} onDone={jobs.refresh} />)}</div>
+              <div className="grid-two">{active.map((c) => <Job key={`${c.id}-${c.updatedAt}-${c.files?.length}`} job={c} onDone={jobs.refresh} />)}</div>
               {history.length > 0 && <h2>Work history</h2>}
               <div className="grid-two">{history.map((c) => <ComplaintCard key={c.id} complaint={c} />)}</div>
             </>

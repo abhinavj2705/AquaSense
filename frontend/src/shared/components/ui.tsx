@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Icon, type IconName } from './icons.tsx';
 import type { Loaded } from '../lib/useApi.ts';
 import type { AlertStatus, DetectionEventStatus, SensorStatus, ZoneStatus } from '../api/types.ts';
 
@@ -23,13 +24,53 @@ export function Card({ title, children }: { title?: string; children: ReactNode 
   );
 }
 
-export function StatCard({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
+export function StatCard({ label, value, hint, icon = 'drop', warn }: {
+  label: string;
+  value: ReactNode;
+  hint?: string | undefined;
+  icon?: IconName;
+  warn?: boolean;
+}) {
   return (
-    <section className="card stat">
-      <span className="muted">{label}</span>
-      <strong>{value}</strong>
-      {hint && <small className="muted">{hint}</small>}
+    <section className={`card stat${warn ? ' warn' : ''}`}>
+      <span className="tile"><Icon name={icon} size={20} /></span>
+      <div>
+        <strong>{value}</strong>
+        <span>{label}</span>
+        {hint && <small>{hint}</small>}
+      </div>
     </section>
+  );
+}
+
+/** Counts by category as labelled bars; the numbers are written out, not only drawn. */
+export function Breakdown({ rows, ready }: {
+  rows: { label: string; value: number; warn?: boolean }[];
+  /** False while loading or after a failed load: that is not the same as zero. */
+  ready: boolean;
+}) {
+  if (!ready) return <p className="muted">Not loaded yet.</p>;
+  const max = Math.max(1, ...rows.map((r) => r.value));
+  if (rows.every((r) => r.value === 0)) return <EmptyState title="Nothing to show yet" hint="Counts appear once there are records." />;
+  return (
+    <ul className="breakdown">
+      {rows.map((r) => (
+        <li key={r.label}>
+          <span>{r.label}</span>
+          <span className={`track${r.warn ? ' warn' : ''}`}><span style={{ width: `${(r.value / max) * 100}%` }} /></span>
+          <strong>{r.value}</strong>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function ActivityFeed({ items }: { items: { id: string; title: string; at: string }[] }) {
+  if (items.length === 0) return <EmptyState title="No activity yet" hint="Changes appear here as they happen." />;
+  return (
+    <ol className="feed">
+      {items.map((i) => <li key={i.id}><span>{i.title}</span><small className="muted">{i.at}</small></li>)}
+    </ol>
   );
 }
 

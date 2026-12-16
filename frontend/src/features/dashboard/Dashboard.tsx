@@ -6,7 +6,7 @@ import type { Reading } from '../../shared/api/types.ts';
 import { LineChart } from '../../shared/components/charts.tsx';
 import { LastSeen } from '../../shared/components/LastSeen.tsx';
 import { SimulatedTag } from '../simulator/SimulatedTag.tsx';
-import { Async, Badge, Card, EmptyState, PageHeader, StatCard, Table } from '../../shared/components/ui.tsx';
+import { Async, Badge, Breakdown, Card, EmptyState, PageHeader, StatCard, Table } from '../../shared/components/ui.tsx';
 import { formatAge, formatNumber, formatTime, pageCount } from '../../shared/lib/format.ts';
 import { isSimulated } from '../simulator/simulator.ts';
 import { useApi } from '../../shared/lib/useApi.ts';
@@ -50,7 +50,8 @@ const TITLES = {
 } as const;
 
 export function Dashboard() {
-  const { role } = useUser();
+  const { role, name, email } = useUser();
+  const [zoneId, setZone] = useState('');
   const [title, subtitle] = TITLES[role as keyof typeof TITLES];
   // Loaded separately so one failing endpoint does not blank the others.
   // shortcut: unfiltered latest pages need no composite index; use server-side
@@ -67,45 +68,57 @@ export function Dashboard() {
   const stale = (r: { data: unknown; error: unknown }) =>
     r.error ? (r.data ? 'Could not refresh: older value' : 'Unavailable') : undefined;
   const simulated = readings.data?.data.some((r) => isSimulated(r.clientReadingId));
-  const open = alerts.data?.data.filter((a) => a.status !== 'resolved').length;
+  const inZone = (id: string) => !zoneId || id === zoneId;
+  const inAlerts = alerts.data?.data.filter((a) => inZone(a.zoneId)) ?? [];
+  const inSensors = sensors.data?.data.filter((s) => inZone(s.zoneId)) ?? [];
+  const open = alerts.data && inAlerts.filter((a) => a.status !== 'resolved').length;
+  const resolved = alerts.data && inAlerts.filter((a) => a.status === 'resolved').length;
   const all = [zones, sensors, alerts, readings, events, server, database];
   const health = database.error
     ? { value: server.error ? 'Offline' : 'Degraded', hint: server.error ? 'Backend not reachable' : 'Backend up, database unavailable' }
     : database.data
       ? database.data.data.storage === 'in-memory'
-        ? { value: 'Demo', hint: 'In-memory database, not Firestore' }
+        ? role === 'SUPER_ADMIN'
+          ? { value: 'Online', hint: 'Temporary in-memory storage' }
+          : { value: 'Demo', hint: 'In-memory database, not Firestore' }
         : { value: 'Healthy', hint: server.data ? `Backend up ${Math.floor(server.data.data.uptime / 60)} min` : 'Database connected' }
       : { value: '—', hint: 'Checking…' };
 
   return (
     <>
-      <PageHeader title={title} subtitle={subtitle}>
+      <PageHeader title={title} subtitle={`Welcome, ${name || email}. ${subtitle}.`}>
+        <select aria-label="Filter by zone" value={zoneId} onChange={(e) => setZone(e.target.value)}>
+          <option value="">All zones</option>
+          {zones.data?.data.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
+        </select>
         <button onClick={() => all.forEach((r) => r.refresh())}>Refresh</button>
       </PageHeader>
-      <Overview role={role} />
-      {simulated && (
+      <Overview role={role} zoneId={zoneId} />
+      {/* The system overview stays clean; each reading still shows its source below. */}
+      {simulated && role !== 'SUPER_ADMIN' && (
         <p className="notice"><SimulatedTag /> The latest readings include simulated sensor data, not real measurements.</p>
       )}
       <div className="grid-cards">
-        <StatCard label="Pipeline zones" value={zones.data ? pageCount(zones.data) : '—'} hint={stale(zones)} />
-        <StatCard label="Registered sensors" value={sensors.data ? pageCount(sensors.data) : '—'} hint={stale(sensors)} />
-        <StatCard label="Open suspected leaks" value={open ?? '—'}
+        <StatCard icon="zones" label="Pipeline zones" value={zones.data ? pageCount(zones.data) : '—'} hint={stale(zones)} />
+        <StatCard icon="sensors" label="Registered sensors" value={sensors.data ? (zoneId ? inSensors.length : pageCount(sensors.data)) : '—'} hint={stale(sensors)} />
+        <StatCard icon="alerts" warn={!!open} label="Open suspected leaks" value={open ?? '—'}
           hint={stale(alerts) ?? (alerts.data ? `Latest alerts checked: ${alerts.data.data.length}` : undefined)} />
-        <StatCard label="System health" value={health.value} hint={health.hint} />
+        <StatCard icon="check" label="Resolved alerts" value={resolved ?? '—'} hint="Among the latest alerts" />
+        <StatCard icon="analytics" label="System health" value={health.value} hint={health.hint} />
       </div>
 
       <Async result={readings}>
         {({ data }) =>
-          data.length === 0 ? (
+          !data.some((r) => inZone(r.zoneId)) ? (
             <Card title="Flow and pressure">
               <EmptyState title="No readings yet" hint="Charts appear once a sensor reports." />
             </Card>
           ) : (
             <>
-              <Monitoring readings={data} />
+              <Monitoring readings={data.filter((r) => inZone(r.zoneId))} />
               <Card title="Latest readings">
                 <Table
-                  rows={data.slice(0, 6)}
+                  rows={data.filter((r) => inZone(r.zoneId)).slice(0, 6)}
                   columns={[
                     { header: 'State', cell: (r) => (r.detection ? <Badge status={r.detection.anomalous ? 'anomalous' : 'normal'} /> : '—') },
                     { header: 'Device', cell: (r) => r.deviceId },
@@ -123,10 +136,20 @@ export function Dashboard() {
       </Async>
 
       <div className="grid-two">
+        <Card title="Alert status">
+          <Breakdown ready={!!alerts.data} rows={(['active', 'acknowledged', 'resolved'] as const).map((s) => ({ label: s, value: inAlerts.filter((a) => a.status === s).length, warn: s === 'active' }))} />
+        </Card>
+        <Card title="Sensor status">
+          <Breakdown ready={!!sensors.data} rows={(['online', 'offline', 'maintenance'] as const).map((s) => ({ label: s, value: inSensors.filter((x) => x.status === s).length, warn: s === 'offline' }))} />
+          <p className="muted">Status is set at registration; connectivity is not tracked.</p>
+        </Card>
+      </div>
+
+      <div className="grid-two">
         <Card title="Suspected leak alerts">
           <Async result={alerts}>
             {({ data }) => {
-              const rows = data.filter((a) => a.status !== 'resolved').slice(0, 5);
+              const rows = data.filter((a) => a.status !== 'resolved' && inZone(a.zoneId)).slice(0, 5);
               return rows.length === 0 ? (
                 <EmptyState title="No open alerts" hint="None among the latest alerts." />
               ) : (
