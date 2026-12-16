@@ -6,9 +6,21 @@ import { parseOrigins } from './utils/origins';
 import { healthRouter } from './modules/health/routes';
 import { zonesRouter } from './modules/zones/routes';
 import { sensorsRouter } from './modules/sensors/routes';
+import { createSensorReadingsRouter, createReadingsRouter } from './modules/readings/routes';
+import type { ReadingsService } from './modules/readings/service';
+import { createDetectionEventsRouter } from './modules/detection-events/routes';
+import type { DetectionEventsService } from './modules/detection-events/service';
+import { createAlertsRouter } from './modules/alerts/routes';
+import type { AlertsService } from './modules/alerts/service';
 import { apiLimiter } from './middleware/rateLimit';
 import { notFound } from './middleware/notFound';
 import { errorHandler } from './middleware/errorHandler';
+
+export interface AppServices {
+  readings?: ReadingsService;
+  detectionEvents?: DetectionEventsService;
+  alerts?: AlertsService;
+}
 
 function buildCorsOrigin(raw: string | undefined): CorsOptions['origin'] {
   const origins = parseOrigins(raw);
@@ -26,7 +38,7 @@ function buildCorsOrigin(raw: string | undefined): CorsOptions['origin'] {
  * Build the Express application. Kept separate from the server bootstrap so
  * tests can mount it without binding a fixed port or requiring credentials.
  */
-export function createApp(): express.Express {
+export function createApp(services: AppServices = {}): express.Express {
   const app = express();
 
   app.disable('x-powered-by');
@@ -40,6 +52,16 @@ export function createApp(): express.Express {
   // Health/readiness are mounted before the API limiter so platform probes do
   // not consume the client request budget (and are never rate-limited).
   app.use('/api', healthRouter);
+
+  // More specific sensor route must be mounted before /api/sensors.
+  app.use('/api/sensors/readings', apiLimiter, createSensorReadingsRouter(services.readings));
+  app.use('/api/readings', apiLimiter, createReadingsRouter(services.readings));
+  app.use(
+    '/api/detection-events',
+    apiLimiter,
+    createDetectionEventsRouter(services.detectionEvents),
+  );
+  app.use('/api/alerts', apiLimiter, createAlertsRouter(services.alerts));
 
   app.use('/api/zones', apiLimiter, zonesRouter);
   app.use('/api/sensors', apiLimiter, sensorsRouter);

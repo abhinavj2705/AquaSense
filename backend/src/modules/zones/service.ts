@@ -1,5 +1,5 @@
 import { FieldValue } from 'firebase-admin/firestore';
-import { getDb } from '../../lib/firebase';
+import { getDbOrHttp } from '../../lib/db';
 import { toIso } from '../../utils/firestore';
 import { paginate, type Page } from '../../utils/pagination';
 import { HttpError } from '../../utils/httpError';
@@ -23,7 +23,7 @@ function mapZone(id: string, data: Record<string, unknown>): PipelineZone {
 }
 
 export async function createZone(input: CreateZoneInput): Promise<PipelineZone> {
-  const db = getDb();
+  const db = getDbOrHttp();
   const ref = await db.collection(COLLECTION).add({
     ...input,
     sensorCount: 0,
@@ -40,7 +40,7 @@ export interface ListZonesParams {
 }
 
 export async function listZones(params: ListZonesParams): Promise<Page<PipelineZone>> {
-  const db = getDb();
+  const db = getDbOrHttp();
   let query = db
     .collection(COLLECTION)
     .orderBy('createdAt', 'desc')

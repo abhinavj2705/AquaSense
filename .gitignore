@@ -1,0 +1,8 @@
+# Each app has its own .gitignore; this covers the repository root.
+node_modules/
+.env
+.env.*
+!.env.example
+!.env.demo
+*serviceAccount*.json
+*service-account*.json

@@ -65,3 +65,30 @@ test('production accepts explicit origins and credentials', () => {
   });
   assert.equal(env.NODE_ENV, 'production');
 });
+
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+const maxAge = (value: string) => validateEnv({ BASELINE_MAX_AGE_MS: value }).BASELINE_MAX_AGE_MS;
+
+test('BASELINE_MAX_AGE_MS defaults to 7 days', () => {
+  assert.equal(validateEnv({}).BASELINE_MAX_AGE_MS, 7 * DAY_MS);
+});
+
+test('BASELINE_MAX_AGE_MS accepts its minimum and maximum', () => {
+  assert.equal(maxAge(String(HOUR_MS)), HOUR_MS);
+  assert.equal(maxAge(String(30 * DAY_MS)), 30 * DAY_MS);
+});
+
+for (const [reason, values] of [
+  ['below the minimum', [String(HOUR_MS - 1), '7']],
+  ['above the maximum', [String(30 * DAY_MS + 1), '100000000000000']],
+  ['decimals', ['3600000.5', '3600000.0']],
+  ['empty or malformed values', ['', ' ', 'abc', '7d', '3.6e6', '0x36EE80', ' 3600000 ']],
+  ['zero and negative values', ['0', '-1', '-3600000']],
+] as const) {
+  test(`BASELINE_MAX_AGE_MS rejects ${reason}`, () => {
+    for (const value of values) {
+      assert.throws(() => maxAge(value), /BASELINE_MAX_AGE_MS/, JSON.stringify(value));
+    }
+  });
+}

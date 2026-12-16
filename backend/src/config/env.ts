@@ -18,6 +18,9 @@ import { parseOrigins } from '../utils/origins';
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().max(65535).default(3000),
+  // Loopback by default: the API has no authentication. Set 0.0.0.0 only on a
+  // network you trust (for example, to let an ESP32 reach it).
+  HOST: z.string().min(1).default('127.0.0.1'),
   // No default: absence means "deny cross-origin", never wildcard.
   CORS_ORIGINS: z.string().optional(),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000),
@@ -26,6 +29,22 @@ const envSchema = z.object({
   // Safe default: do not trust proxy headers. Set explicitly for your platform.
   TRUST_PROXY: z.string().default('false'),
   READINESS_TIMEOUT_MS: z.coerce.number().int().positive().default(3000),
+  // Suppress a new suspected-leak alert for this long after the last alert.
+  ALERT_COOLDOWN_MS: z.coerce.number().int().nonnegative().default(10 * 60 * 1000),
+
+  // Normal readings older than this are never used as baseline samples.
+  // 1 hour to 30 days, in plain digits. Out-of-range values stop startup.
+  BASELINE_MAX_AGE_MS: z
+    .string()
+    .regex(/^[0-9]+$/, 'must be a whole number of milliseconds')
+    .transform(Number)
+    .pipe(
+      z
+        .number()
+        .min(60 * 60 * 1000, 'must be at least 3600000 (1 hour)')
+        .max(30 * 24 * 60 * 60 * 1000, 'must be at most 2592000000 (30 days)'),
+    )
+    .default(7 * 24 * 60 * 60 * 1000),
 
   // Firebase Admin credentials — exactly one source is required in production.
   FIREBASE_PROJECT_ID: z.string().min(1).optional(),

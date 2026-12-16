@@ -26,10 +26,16 @@ function main(): void {
   }
 
   const app = createApp();
-  app.listen(env.PORT, () => {
+  app.listen(env.PORT, env.HOST, (error?: Error) => {
+    // Express 5 reports a failed listen (port in use) to this callback.
+    if (error) {
+      // eslint-disable-next-line no-console
+      console.error(`[server] could not listen on ${env.HOST}:${env.PORT}: ${error.message}`);
+      process.exit(1);
+    }
     // eslint-disable-next-line no-console
     console.log(
-      `[server] AquaGuard AI API listening on http://localhost:${env.PORT} (${env.NODE_ENV})`,
+      `[server] AquaGuard AI API listening on http://${env.HOST}:${env.PORT} (${env.NODE_ENV})`,
     );
   });
 }

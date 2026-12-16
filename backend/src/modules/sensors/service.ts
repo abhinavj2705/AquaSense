@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { FieldValue, type Firestore, type Query } from 'firebase-admin/firestore';
-import { getDb } from '../../lib/firebase';
+import { getDbOrHttp } from '../../lib/db';
 import { toIso } from '../../utils/firestore';
 import { paginate, type Page } from '../../utils/pagination';
 import { HttpError } from '../../utils/httpError';
@@ -27,7 +27,7 @@ function mapSensor(id: string, data: Record<string, unknown>): Sensor {
 
 export async function createSensor(
   input: CreateSensorInput,
-  db: Firestore = getDb(),
+  db: Firestore = getDbOrHttp(),
 ): Promise<Sensor> {
   const zoneSnap = await db.collection(ZONES).doc(input.zoneId).get();
   if (!zoneSnap.exists) {
@@ -84,7 +84,7 @@ export interface ListSensorsParams {
 }
 
 export async function listSensors(params: ListSensorsParams): Promise<Page<Sensor>> {
-  const db = getDb();
+  const db = getDbOrHttp();
 
   // NOTE: deliberately no orderBy() here. Combining where() + orderBy() would
   // require a composite index; single-field filters use Firestore's automatic

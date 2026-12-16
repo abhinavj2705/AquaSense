@@ -1,6 +1,7 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Express } from 'express';
+import type { AppServices } from '../src/app';
 
 export interface TestServer {
   baseUrl: string;
@@ -13,10 +14,15 @@ export interface TestServer {
  * process, so overrides are isolated. `require` is used deliberately so the
  * CommonJS app module is loaded lazily after the env override.
  */
-export async function startServerWithEnv(env: Record<string, string>): Promise<TestServer> {
+export async function startServerWithEnv(
+  env: Record<string, string>,
+  services: AppServices = {},
+): Promise<TestServer> {
   Object.assign(process.env, env);
-  const { createApp } = require('../src/app') as { createApp: () => Express };
-  const app = createApp();
+  const { createApp } = require('../src/app') as {
+    createApp: (services?: AppServices) => Express;
+  };
+  const app = createApp(services);
   const server: Server = await new Promise((resolve) => {
     const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
   });
