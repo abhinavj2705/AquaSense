@@ -124,7 +124,7 @@ start(
 );
 
 if ((await waitFor(`http://localhost:${WEB_PORT}/`)) && (await up(api))) {
-  console.log(`\n  AquaGuard AI is running: http://localhost:${WEB_PORT}`);
+  console.log(`\n  AquaSense is running: http://localhost:${WEB_PORT}`);
   console.log(`  Mode: ${mode.demo ? 'DEMO (in-memory, simulated sensors)' : 'Firebase'}`);
   console.log('  Press Ctrl+C to stop both services.\n');
   if (!(await up(`${api}/ready`))) {

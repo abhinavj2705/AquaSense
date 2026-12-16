@@ -3,9 +3,10 @@
  * It creates data, so it refuses to run against anything but the in-memory demo.
  */
 import assert from 'node:assert/strict';
-import { createClient } from '../frontend/src/api/client.ts';
+import { createClient } from '../frontend/src/shared/api/client.ts';
 
-const api = createClient(process.env.SMOKE_URL || 'http://localhost:5173');
+let token = null;
+const api = createClient(process.env.SMOKE_URL || 'http://localhost:5173', undefined, async () => token);
 const step = (name) => console.log(`ok  ${name}`);
 const range = (min, max, unit) => ({ min, max, unit });
 
@@ -14,8 +15,11 @@ if (ready.storage !== 'in-memory') {
   console.error('Refusing to run: this is not the in-memory demo, and the check writes data.');
   process.exit(1);
 }
+// A demo identity, issued only by the in-memory demo server.
+await assert.rejects(() => api.zones(), { code: 'UNAUTHENTICATED' });
+token = (await api.demoSignIn('super-admin')).data.token;
 await api.health();
-step('health and readiness');
+step('health, readiness, and sign-in required');
 
 const stamp = Date.now();
 const zone = (await api.createZone({

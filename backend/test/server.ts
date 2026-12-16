@@ -2,6 +2,7 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Express } from 'express';
 import type { AppServices } from '../src/app';
+import { asSuperAdmin } from './support/testAuth';
 
 export interface TestServer {
   baseUrl: string;
@@ -22,7 +23,7 @@ export async function startServerWithEnv(
   const { createApp } = require('../src/app') as {
     createApp: (services?: AppServices) => Express;
   };
-  const app = createApp(services);
+  const app = createApp({ authenticate: asSuperAdmin, ...services });
   const server: Server = await new Promise((resolve) => {
     const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
   });

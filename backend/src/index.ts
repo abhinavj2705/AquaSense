@@ -35,7 +35,7 @@ function main(): void {
     }
     // eslint-disable-next-line no-console
     console.log(
-      `[server] AquaGuard AI API listening on http://${env.HOST}:${env.PORT} (${env.NODE_ENV})`,
+      `[server] AquaSense API listening on http://${env.HOST}:${env.PORT} (${env.NODE_ENV})`,
     );
   });
 }

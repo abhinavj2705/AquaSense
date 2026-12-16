@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ApiError } from '../src/api/client.ts';
-import type { Alert } from '../src/api/types.ts';
-import { createAlertActions, shortId } from '../src/lib/alertActions.ts';
+import { ApiError } from '../src/shared/api/client.ts';
+import type { Alert } from '../src/shared/api/types.ts';
+import { createAlertActions, shortId } from '../src/features/alerts/alertActions.ts';
 
 const reply = (status: Alert['status']) => ({ data: { status } as Alert });
 

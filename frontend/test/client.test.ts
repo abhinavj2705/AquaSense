@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createClient } from '../src/api/client.ts';
-import { formatAge, niceMax, pageCount } from '../src/lib/format.ts';
+import { createClient } from '../src/shared/api/client.ts';
+import { formatAge, niceMax, pageCount } from '../src/shared/lib/format.ts';
 
 function client(status: number, body: string) {
   const calls: { url: string; method?: string }[] = [];

@@ -53,6 +53,8 @@ const DETECTION_EVENTS = 'detectionEvents';
 const ALERTS = 'alerts';
 
 export interface ListReadingsParams {
+  /** Restricts results to a user's region. */
+  zoneIds?: string[] | null;
   limit: number;
   cursor: string | null;
   sensorId: string | null;
@@ -496,6 +498,9 @@ export async function listReadings(
     }
     if (params.zoneId) {
       query = query.where('zoneId', '==', params.zoneId);
+    }
+    if (params.zoneIds) {
+      query = query.where('zoneId', 'in', params.zoneIds);
     }
     query = query.orderBy('ingestedAt', 'desc').limit(params.limit + 1);
 

@@ -34,6 +34,12 @@ export async function createZone(input: CreateZoneInput): Promise<PipelineZone> 
   return mapZone(snap.id, snap.data() ?? {});
 }
 
+export async function getZones(ids: string[]): Promise<PipelineZone[]> {
+  const db = getDbOrHttp();
+  const snaps = await Promise.all(ids.map((id) => db.collection(COLLECTION).doc(id).get()));
+  return snaps.filter((snap) => snap.exists).map((snap) => mapZone(snap.id, snap.data() ?? {}));
+}
+
 export interface ListZonesParams {
   limit: number;
   cursor: string | null;

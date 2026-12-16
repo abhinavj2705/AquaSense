@@ -16,6 +16,8 @@ const ALERTS = 'alerts';
 const DETECTION_STATES = 'detectionStates';
 
 export interface ListAlertsParams {
+  /** Restricts results to a user's region. */
+  zoneIds?: string[] | null;
   limit: number;
   cursor: string | null;
   sensorId: string | null;
@@ -76,6 +78,9 @@ export async function listAlerts(
     }
     if (params.zoneId) {
       query = query.where('zoneId', '==', params.zoneId);
+    }
+    if (params.zoneIds) {
+      query = query.where('zoneId', 'in', params.zoneIds);
     }
     if (params.status) {
       query = query.where('status', '==', params.status);

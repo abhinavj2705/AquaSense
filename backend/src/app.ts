@@ -12,6 +12,10 @@ import { createDetectionEventsRouter } from './modules/detection-events/routes';
 import type { DetectionEventsService } from './modules/detection-events/service';
 import { createAlertsRouter } from './modules/alerts/routes';
 import type { AlertsService } from './modules/alerts/service';
+import { createAuthenticate, deviceOrUser, requireApproved } from './modules/auth/middleware';
+import { createAuthRouter } from './modules/auth/routes';
+import { createComplaintsRouter } from './modules/complaints/routes';
+import { verifyFirebaseToken, type VerifyToken } from './modules/auth/verify';
 import { apiLimiter } from './middleware/rateLimit';
 import { notFound } from './middleware/notFound';
 import { errorHandler } from './middleware/errorHandler';
@@ -20,6 +24,10 @@ export interface AppServices {
   readings?: ReadingsService;
   detectionEvents?: DetectionEventsService;
   alerts?: AlertsService;
+  /** How sign-in tokens are checked. Defaults to Firebase. */
+  verifyToken?: VerifyToken;
+  /** Replaces authentication altogether. For tests of other behaviour only. */
+  authenticate?: express.RequestHandler;
 }
 
 function buildCorsOrigin(raw: string | undefined): CorsOptions['origin'] {
@@ -53,18 +61,30 @@ export function createApp(services: AppServices = {}): express.Express {
   // not consume the client request budget (and are never rate-limited).
   app.use('/api', healthRouter);
 
+  const authenticate =
+    services.authenticate ?? createAuthenticate(services.verifyToken ?? verifyFirebaseToken);
+  const signedIn = [apiLimiter, authenticate, requireApproved];
+  app.use('/api', createAuthRouter(authenticate));
+
+  app.use('/api', createComplaintsRouter(authenticate));
+
   // More specific sensor route must be mounted before /api/sensors.
-  app.use('/api/sensors/readings', apiLimiter, createSensorReadingsRouter(services.readings));
-  app.use('/api/readings', apiLimiter, createReadingsRouter(services.readings));
+  app.use(
+    '/api/sensors/readings',
+    apiLimiter,
+    deviceOrUser(authenticate),
+    createSensorReadingsRouter(services.readings),
+  );
+  app.use('/api/readings', ...signedIn, createReadingsRouter(services.readings));
   app.use(
     '/api/detection-events',
-    apiLimiter,
+    ...signedIn,
     createDetectionEventsRouter(services.detectionEvents),
   );
-  app.use('/api/alerts', apiLimiter, createAlertsRouter(services.alerts));
+  app.use('/api/alerts', ...signedIn, createAlertsRouter(services.alerts));
 
-  app.use('/api/zones', apiLimiter, zonesRouter);
-  app.use('/api/sensors', apiLimiter, sensorsRouter);
+  app.use('/api/zones', ...signedIn, zonesRouter);
+  app.use('/api/sensors', ...signedIn, sensorsRouter);
 
   app.use(notFound);
   app.use(errorHandler);

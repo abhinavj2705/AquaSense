@@ -1,4 +1,4 @@
-# AquaGuard AI: demo guide
+# AquaSense: demo guide
 
 The demo uses **simulated sensors**. Say so when presenting. Alerts are
 **suspected** leaks, never confirmed ones.
@@ -60,6 +60,16 @@ To run it again: switch to Normal for one reading, then back to High flow.
 - A run stops after 100 readings (about 8 minutes at 5 s).
 - While an alert is open, more abnormal readings raise no new alert.
 
+## Complaint walkthrough (about 2 minutes)
+
+Sign out between identities.
+
+1. **Citizen**: report a leakage in **Harbour District**.
+2. **Region Officer**: Complaints, assign the Field Worker.
+3. **Field Worker**: Accept, Start, add a repair note, Mark complete.
+4. **Region Officer**: Verify completion.
+5. **Citizen**: the complaint shows Resolved, without internal notes.
+
 ## Environment variables
 
 Demo mode needs **none**. It fixes its own rate limits, cooldown and port.
@@ -69,6 +79,8 @@ For real Firestore, copy `backend/.env.example` to `backend/.env` (ignored by Gi
 | Variable | Purpose | Default |
 |---|---|---|
 | `GOOGLE_APPLICATION_CREDENTIALS` or `FIREBASE_SERVICE_ACCOUNT` | Credentials: key file path, or base64 JSON. **Secret.** | none |
+| `SUPER_ADMIN_BOOTSTRAP_EMAIL` | Google address of the first Super Admin | none |
+| `DEVICE_API_KEY` | At least 24 characters, for devices. **Secret.** | none |
 | `FIREBASE_PROJECT_ID` | Your project; replace the placeholder | none |
 | `HOST` / `PORT` | Listen address and port | `127.0.0.1` / `3000` |
 | `NODE_ENV` | `production` requires credentials and CORS origins | `development` |
@@ -86,16 +98,44 @@ uses 5000), `API_PROXY_TARGET` (`http://127.0.0.1:3000`).
 With Firebase configured, `npm run dev` starts both services against it. Deploy `backend/firestore.indexes.json` to your project first. **This path has
 never been run against real Firestore.**
 
+## Sign-in, roles and regions
+
+Demo mode shows **demo identities** to pick from. They are not Google sign-in
+and exist only in the in-memory server. Start the sequence below as
+**Super Admin**.
+
+| Role | Sees and does |
+|---|---|
+| Super Admin | Everything, every region, audit log |
+| Admin | Own region: approve accounts, assign Region Officers and Workers, register sensors, alerts, simulator |
+| Region Officer | Own region: alerts, assign work, verify repairs |
+| Worker | Accept, start and complete assigned work |
+| Citizen | Report a problem and follow it |
+
+A region is the set of zones assigned to a user. The backend checks every
+request; hiding pages in the browser is only cosmetic. New Google accounts wait
+for approval.
+
+**Google sign-in has never been run against Firebase.** To try it you need:
+Google enabled under Authentication, the four `VITE_FIREBASE_*` values in
+`frontend/.env`, and backend credentials plus `SUPER_ADMIN_BOOTSTRAP_EMAIL` in
+`backend/.env`. That address becomes Super Admin on its first verified sign-in,
+once.
+
+Devices post readings with an `X-Device-Key` header equal to `DEVICE_API_KEY`.
+The key only allows posting readings.
+
 ## Security
 
-There is **no authentication**: anyone who reaches the API can create data and
-resolve alerts. Both servers listen on localhost only. Do not set `HOST=0.0.0.0`
-on venue Wi-Fi, tunnel the ports, or deploy. Never commit `.env` or key files.
+The demo lets anyone on this computer pick any identity. Both servers listen on
+localhost only. Do not set `HOST=0.0.0.0` on venue Wi-Fi, tunnel the ports, or
+deploy the demo. Never commit `.env` or key files.
 
 ## Known limitations and missing features
 
-- No real hardware; no ESP32 firmware or device authentication.
-- No user accounts, roles, or record of who acknowledged or resolved an alert.
+- No real hardware or ESP32 firmware. All devices share one key.
+- Acknowledging and resolving alerts is not written to the audit log.
+- No photo upload, advisories, pipeline map or office finder yet.
 - Real Firestore, emulator tests, index deployment and security rules are unverified.
 - No AI model: detection is a threshold-and-baseline heuristic. No Gemini integration.
 - No notifications (email, SMS, push), maps, or work orders.

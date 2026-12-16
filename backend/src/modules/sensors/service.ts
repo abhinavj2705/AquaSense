@@ -77,6 +77,8 @@ function isAlreadyExistsError(err: unknown): boolean {
 }
 
 export interface ListSensorsParams {
+  /** Restricts results to a user's region. */
+  zoneIds?: string[] | null;
   limit: number;
   cursor: string | null;
   zoneId: string | null;
@@ -92,6 +94,9 @@ export async function listSensors(params: ListSensorsParams): Promise<Page<Senso
   let query: Query = db.collection(COLLECTION);
   if (params.zoneId) {
     query = query.where('zoneId', '==', params.zoneId);
+  }
+  if (params.zoneIds) {
+    query = query.where('zoneId', 'in', params.zoneIds);
   }
   if (params.status) {
     query = query.where('status', '==', params.status);

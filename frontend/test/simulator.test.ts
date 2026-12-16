@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ApiError } from '../src/api/client.ts';
-import type { IngestResult, ReadingInput } from '../src/api/types.ts';
-import { createSimulator, isSimulated, settingsForZone, type Mode } from '../src/lib/simulator.ts';
+import { ApiError } from '../src/shared/api/client.ts';
+import type { IngestResult, ReadingInput } from '../src/shared/api/types.ts';
+import { createSimulator, isSimulated, settingsForZone, type Mode } from '../src/features/simulator/simulator.ts';
 
 const ok = (duplicate = false) =>
   ({ data: { detection: { anomalous: false, streak: 0 } }, meta: { duplicate, eventCreated: false, alertCreated: false, alertSuppressedReason: null } }) as unknown as IngestResult;

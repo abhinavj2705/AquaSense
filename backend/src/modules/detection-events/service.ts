@@ -16,6 +16,8 @@ import { eventAlertRelation } from './relation';
 const DETECTION_EVENTS = 'detectionEvents';
 
 export interface ListDetectionEventsParams {
+  /** Restricts results to a user's region. */
+  zoneIds?: string[] | null;
   limit: number;
   cursor: string | null;
   sensorId: string | null;
@@ -77,6 +79,9 @@ export async function listDetectionEvents(
     }
     if (params.zoneId) {
       query = query.where('zoneId', '==', params.zoneId);
+    }
+    if (params.zoneIds) {
+      query = query.where('zoneId', 'in', params.zoneIds);
     }
     if (params.status) {
       query = query.where('status', '==', params.status);

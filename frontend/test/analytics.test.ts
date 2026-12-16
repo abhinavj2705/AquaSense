@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Page, Reading } from '../src/api/types.ts';
-import { bucketCounts, estimateExcess, loadHistory, resolvePeriod, summariseZones } from '../src/lib/analytics.ts';
+import type { Page, Reading } from '../src/shared/api/types.ts';
+import { bucketCounts, estimateExcess, loadHistory, resolvePeriod, summariseZones } from '../src/features/analytics/analytics.ts';
 
 const T = Date.parse('2026-12-16T12:00:00Z');
 function reading(second: number, flowRate = 20, high = false, baseline: number | null = 20, sensorId = 's1'): Reading {

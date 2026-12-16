@@ -18,9 +18,13 @@ import { parseOrigins } from '../utils/origins';
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().max(65535).default(3000),
-  // Loopback by default: the API has no authentication. Set 0.0.0.0 only on a
-  // network you trust (for example, to let an ESP32 reach it).
+  // Loopback by default. Set 0.0.0.0 only on a network you trust (for example,
+  // to let an ESP32 reach it).
   HOST: z.string().min(1).default('127.0.0.1'),
+  // The one Google address that becomes the first Super Admin. Server-side only.
+  SUPER_ADMIN_BOOTSTRAP_EMAIL: z.email().optional(),
+  // Sent by devices as X-Device-Key to post readings. Unset: no device can post.
+  DEVICE_API_KEY: z.string().min(24, 'must be at least 24 characters').optional(),
   // No default: absence means "deny cross-origin", never wildcard.
   CORS_ORIGINS: z.string().optional(),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000),

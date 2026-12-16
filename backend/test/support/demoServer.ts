@@ -14,59 +14,14 @@ Object.assign(process.env, {
   // Lets the demo be repeated without waiting out the alert cooldown.
   ALERT_COOLDOWN_MS: '0',
 });
-import { FieldValue, Timestamp } from 'firebase-admin/firestore';
-import { FakeFirestore } from './fakeFirestore';
+import { randomUUID } from 'node:crypto';
+import { DemoFirestore, useAsFirebase } from './demoFirestore';
 
 const PORT = 3000;
-const sentinel = FieldValue.serverTimestamp();
-
-const stamp = (data: Record<string, unknown>) =>
-  Object.fromEntries(
-    Object.entries(data).map(([key, value]) => [
-      key,
-      value instanceof FieldValue && value.isEqual(sentinel) ? Timestamp.now() : value,
-    ]),
-  );
-
-/** Adds add() and ref.create(), which zone and sensor creation use. */
-class DemoFirestore extends FakeFirestore {
-  override collection(name: string) {
-    const query = super.collection(name);
-    const ref = (id: string) => ({
-      ...query.doc(id),
-      create: async (data: Record<string, unknown>) => {
-        if (this.docs.has(`${name}/${id}`)) {
-          throw Object.assign(new Error('ALREADY_EXISTS'), { code: 6 });
-        }
-        this.docs.set(`${name}/${id}`, stamp(data));
-      },
-    });
-    return {
-      ...query,
-      doc: ref,
-      add: async (data: Record<string, unknown>) => {
-        const id = `demo${this.docs.size + 1}`;
-        this.docs.set(`${name}/${id}`, stamp(data));
-        return ref(id);
-      },
-    };
-  }
-}
 
 // Replace the Firebase module before any service loads it.
 const db = new DemoFirestore();
-const firebase = require.resolve('../../src/lib/firebase');
-require.cache[firebase] = {
-  id: firebase,
-  filename: firebase,
-  loaded: true,
-  exports: {
-    getDb: () => db,
-    initFirebase: () => {},
-    isFirebaseReady: () => true,
-    checkFirestoreHealth: async () => ({ ok: true, reason: 'ok' }),
-  },
-} as unknown as NodeJS.Module;
+useAsFirebase(db);
 
 async function main(): Promise<void> {
   /* eslint-disable @typescript-eslint/no-require-imports */
@@ -76,8 +31,11 @@ async function main(): Promise<void> {
     require('../../src/modules/zones/service') as typeof import('../../src/modules/zones/service');
   const { createSensor } =
     require('../../src/modules/sensors/service') as typeof import('../../src/modules/sensors/service');
+  const { HttpError } =
+    require('../../src/utils/httpError') as typeof import('../../src/utils/httpError');
 
   // Configuration only. No readings, events or alerts are seeded.
+  const zoneIds: string[] = [];
   for (const [zoneName, deviceId, sensorName] of [
     ['North Reservoir Main', 'SIM-NORTH-01', 'North inlet (simulated)'],
     ['Harbour District', 'SIM-HARBOUR-01', 'Harbour branch (simulated)'],
@@ -88,7 +46,25 @@ async function main(): Promise<void> {
       expectedPressure: { min: 1, max: 4, unit: 'bar' },
       status: 'active',
     });
+    zoneIds.push(zone.id);
     await createSensor({ deviceId, name: sensorName, zoneId: zone.id, type: 'combined' });
+  }
+
+  // Demo identities instead of Google sign-in. They exist only in this server;
+  // the app behind them applies the same account, role and region rules.
+  const [north, harbour] = zoneIds as [string, string];
+  const personas = [
+    ['super-admin', 'Super Admin', 'SUPER_ADMIN', 'APPROVED', []],
+    ['admin', 'Admin (North region)', 'ADMIN', 'APPROVED', [north]],
+    ['region-officer', 'Region Officer (Harbour region)', 'REGION_OFFICER', 'APPROVED', [harbour]],
+    ['worker', 'Field Worker', 'WORKER', 'APPROVED', [north, harbour]],
+    ['citizen', 'Citizen', 'CITIZEN', 'APPROVED', []],
+    ['applicant', 'New applicant (pending)', null, 'PENDING', []],
+    ['rejected', 'Rejected applicant', null, 'REJECTED', []],
+  ] as const;
+  const identities = new Map<string, { uid: string; email: string; name: string }>();
+  for (const [id, name, role, status, zones] of personas) {
+    db.seed(`users/demo-${id}`, { email: `${id}@demo.invalid`, name, role, status, zoneIds: [...zones] });
   }
 
   const demo = express();
@@ -96,7 +72,29 @@ async function main(): Promise<void> {
   demo.get('/api/health/ready', (_req, res) => {
     res.json({ data: { status: 'ok', firebase: 'ok', storage: 'in-memory' } });
   });
-  demo.use(createApp());
+  demo.get('/api/demo/personas', (_req, res) => {
+    res.json({ data: personas.map(([id, name]) => ({ id, name })) });
+  });
+  demo.post('/api/demo/session', express.json(), (req, res) => {
+    const persona = personas.find(([id]) => id === (req.body as { persona?: unknown })?.persona);
+    if (!persona) {
+      res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Unknown demo identity' } });
+      return;
+    }
+    const [id, name] = persona;
+    const token = randomUUID();
+    identities.set(token, { uid: `demo-${id}`, email: `${id}@demo.invalid`, name });
+    res.json({ data: { token } });
+  });
+  demo.use(
+    createApp({
+      verifyToken: async (token) => {
+        const identity = identities.get(token);
+        if (!identity) throw new HttpError(401, 'UNAUTHENTICATED', 'Sign in to continue');
+        return { ...identity, emailVerified: true };
+      },
+    }),
+  );
   demo.listen(PORT, '127.0.0.1', (error?: Error) => {
     if (error) throw error;
     console.log(`[demo] IN-MEMORY demo API on http://127.0.0.1:${PORT}. Data is lost on restart.`);

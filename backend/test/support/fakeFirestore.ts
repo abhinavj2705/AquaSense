@@ -10,7 +10,7 @@ function comparable(value: unknown): number {
   return (value as { toMillis(): number }).toMillis();
 }
 
-type Filter = [field: string, op: '==' | '>=', value: unknown];
+type Filter = [field: string, op: '==' | '>=' | 'in', value: unknown];
 
 /** Supports dotted paths such as `detection.anomalous`. */
 function fieldOf(data: Data | undefined, path: string): unknown {
@@ -20,6 +20,7 @@ function fieldOf(data: Data | undefined, path: string): unknown {
 function matches(data: Data | undefined, [field, op, value]: Filter): boolean {
   const actual = fieldOf(data, field);
   if (op === '==') return actual === value;
+  if (op === 'in') return (value as unknown[]).includes(actual);
   return actual !== undefined && comparable(actual) >= comparable(value);
 }
 
@@ -70,7 +71,7 @@ export class FakeFirestore {
   ) {
     return {
       doc: (id: string) => this.ref(`${name}/${id}`),
-      where: (field: string, op: '==' | '>=', value: unknown) =>
+      where: (field: string, op: '==' | '>=' | 'in', value: unknown) =>
         this.query(name, [...filters, [field, op, value]], order, max, after),
       // Only descending order is used by the services.
       orderBy: (field: string) => this.query(name, filters, field, max, after),
