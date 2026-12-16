@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { PipeArt, RolePicker } from './Showcase.tsx';
+
 const icon = (path: string) => (
   <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
     <path d={path} strokeLinecap="round" strokeLinejoin="round" />
@@ -14,13 +17,14 @@ const FEATURES = [
 ] as const;
 
 const STEPS = [
-  ['Measure', 'Sensors report flow and pressure for a pipeline zone.'],
-  ['Detect', 'Readings are compared with the zone limits and the sensor’s recent pattern.'],
-  ['Respond', 'Officers assign field workers to alerts and citizen reports.'],
-  ['Verify', 'Completed repairs are checked before a report is closed.'],
+  ['Measure', 'Sensors report flow and pressure for a pipeline zone.', 'Each zone has its own expected range, so a busy main and a quiet lane are judged differently.'],
+  ['Detect', 'Readings are compared with the zone limits and the sensor’s recent pattern.', 'One odd reading is ignored. Three abnormal readings in a row raise a suspected-leak alert.'],
+  ['Respond', 'Officers assign field workers to alerts and citizen reports.', 'A worker accepts the job, starts it, adds a repair photo and writes what was done.'],
+  ['Verify', 'Completed repairs are checked before a report is closed.', 'An officer verifies the repair or sends it back. The resident sees the status change.'],
 ] as const;
 
 export function Landing() {
+  const [step, setStep] = useState(0);
   return (
     <main className="landing">
       <section className="hero">
@@ -34,6 +38,7 @@ export function Landing() {
           <a className="cta" href="#/register">Create Account</a>
           <a className="cta secondary" href="#/signin">Sign In</a>
         </div>
+        <PipeArt />
       </section>
 
       <section id="capabilities" className="band">
@@ -51,14 +56,21 @@ export function Landing() {
 
       <section id="how" className="band tinted">
         <h2>How it works</h2>
-        <ol className="steps">
-          {STEPS.map(([title, text]) => (
-            <li key={title}>
-              <h3>{title}</h3>
-              <p>{text}</p>
-            </li>
+        <p className="muted">Select a step to see what happens.</p>
+        <div className="steps">
+          {STEPS.map(([title, text], i) => (
+            <button key={title} aria-pressed={step === i} onClick={() => setStep(i)}>
+              <strong>{i + 1}. {title}</strong>
+              <span>{text}</span>
+            </button>
           ))}
-        </ol>
+        </div>
+        <p className="step-detail" aria-live="polite">{STEPS[step]![2]}</p>
+      </section>
+
+      <section className="band">
+        <h2>Who uses it</h2>
+        <RolePicker />
       </section>
     </main>
   );

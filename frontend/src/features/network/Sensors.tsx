@@ -5,6 +5,7 @@ import type { Sensor, SensorType } from '../../shared/api/types.ts';
 import { CreateForm, Field } from '../../shared/components/CreateForm.tsx';
 import { LastSeen } from '../../shared/components/LastSeen.tsx';
 import { Async, Badge, Card, EmptyState, PageHeader, Table, type Column } from '../../shared/components/ui.tsx';
+import { REGISTRATION } from '../../shared/lib/format.ts';
 import { useApi } from '../../shared/lib/useApi.ts';
 
 const columns: Column<Sensor>[] = [
@@ -13,7 +14,7 @@ const columns: Column<Sensor>[] = [
   { header: 'Sensor ID', cell: (s) => <code title={s.id}>{s.id.slice(0, 10)}…</code> },
   { header: 'Zone', cell: (s) => s.zoneName },
   { header: 'Type', cell: (s) => s.type },
-  { header: 'Registry status', cell: (s) => <Badge status={s.status} /> },
+  { header: 'Registration', cell: (s) => <Badge status={s.status} tone="neutral" label={REGISTRATION[s.status]} /> },
   { header: 'Last seen', cell: (s) => <LastSeen at={s.lastSeenAt} /> },
 ];
 
@@ -37,7 +38,7 @@ export function Sensors() {
               <Table rows={data} columns={columns} />
             )}
             <p className="muted">
-              Registry status is set at registration and does not track connectivity; use “Last seen” for that.
+              Registration is a setting on the record, not a connection check. “Last seen” is when data last arrived.
               {meta.nextCursor && ' Showing the first 100 sensors.'}
             </p>
           </Card>

@@ -4,7 +4,7 @@ import { documentIdSchema } from '../../utils/documentId';
 import { apiLimiter, writeLimiter } from '../../middleware/rateLimit';
 import { principalOf, requireApproved, requirePermission } from './middleware';
 import { MAX_ZONES, ROLES } from './policy';
-import { listAudit, listUsers, setAccess } from './users';
+import { listAudit, listSignIns, listUsers, setAccess } from './users';
 
 const accessSchema = z.strictObject({
   status: z.enum(['APPROVED', 'REJECTED']),
@@ -27,6 +27,9 @@ export function createAuthRouter(authenticate: RequestHandler): Router {
     const uid = documentIdSchema.parse(req.params['uid']);
     const user = await setAccess(principalOf(res).uid, uid, accessSchema.parse(req.body));
     res.json({ data: user });
+  });
+  router.get('/sign-ins', apiLimiter, authenticate, requireApproved, requirePermission('viewAudit'), async (_req, res) => {
+    res.json({ data: await listSignIns() });
   });
   router.get('/audit', apiLimiter, authenticate, requireApproved, requirePermission('viewAudit'), async (_req, res) => {
     res.json({ data: await listAudit() });

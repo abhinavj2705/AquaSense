@@ -175,6 +175,24 @@ export interface AccessInput {
   zoneIds?: string[];
 }
 
+export interface NetworkMap {
+  area: string;
+  width: number;
+  height: number;
+  image: string;
+  main: string[];
+  sub: string[];
+  water: string[];
+  markers: { id: string; name: string; x: number; y: number }[];
+}
+
+export interface SignInEvent {
+  id: string;
+  uid: string;
+  email: string;
+  createdAt: string | null;
+}
+
 export interface AuditEntry {
   id: string;
   actorEmail: string;
@@ -190,6 +208,8 @@ export type ComplaintAction = 'assign' | 'accept' | 'start' | 'complete' | 'veri
 
 export interface Complaint {
   id: string;
+  /** Whoever raised it, staff or citizen. */
+  citizenUid: string;
   category: 'leak' | 'supply' | 'quality' | 'other';
   description: string;
   location: string;

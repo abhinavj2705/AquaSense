@@ -1,6 +1,6 @@
 import type {
   Alert, DetectionEvent, Health, IngestResult, Page, Readiness, ReadingInput, Reading, Sensor, SensorInput, Zone, ZoneInput,
-  AccessInput, AuditEntry, User,
+  AccessInput, AuditEntry, SignInEvent, User, NetworkMap,
   Area, Complaint, ComplaintChange, ComplaintInput, Worker,
 } from './types.ts';
 
@@ -42,6 +42,7 @@ export function createClient(
   baseUrl: string,
   fetchImpl: typeof fetch = (...args) => fetch(...args),
   getToken: () => Promise<string | null> = async () => null,
+  onSessionExpired: () => void = () => {},
 ) {
   async function request<B>(path: string, query: Query = {}, method = 'GET', payload?: unknown): Promise<B> {
     const params = new URLSearchParams();
@@ -69,6 +70,7 @@ export function createClient(
     // A proxy or crashed server answers without the JSON envelope.
     const body = await response.json().catch(() => null);
     if (!response.ok) {
+      if (response.status === 401 && token) onSessionExpired();
       const error = body?.error;
       throw error?.code
         ? new ApiError(error.code, error.message, response.status, detailsOf(error.details))
@@ -87,9 +89,11 @@ export function createClient(
     setAccess: (uid: string, input: AccessInput) =>
       request<{ data: User }>(`/users/${encodeURIComponent(uid)}/access`, {}, 'PATCH', input),
     audit: () => request<{ data: AuditEntry[] }>('/audit'),
+    networkMap: () => request<{ data: NetworkMap }>('/network-map'),
+    signIns: () => request<{ data: SignInEvent[] }>('/sign-ins'),
     demoPersonas: () => request<{ data: { id: string; name: string }[] }>('/demo/personas'),
-    demoSignIn: (persona: string, name?: string) =>
-      request<{ data: { token: string } }>('/demo/session', {}, 'POST', { persona, name }),
+    demoSignIn: (persona: string, name?: string, role?: string) =>
+      request<{ data: { token: string } }>('/demo/session', {}, 'POST', { persona, name, role }),
     areas: () => request<{ data: Area[] }>('/areas'),
     workers: () => request<{ data: Worker[] }>('/workers'),
     complaints: () => request<{ data: Complaint[] }>('/complaints'),

@@ -11,20 +11,30 @@ const notFound = () => new HttpError(404, 'COMPLAINT_NOT_FOUND', 'No such compla
 /** The complaints this person may see, newest first. */
 export async function listComplaints(principal: Principal): Promise<Complaint[]> {
   const db: Firestore = getDbOrHttp();
-  let query: Query = db.collection(COMPLAINTS);
-  if (principal.role === 'CITIZEN') query = query.where('citizenUid', '==', principal.uid);
-  else if (principal.role === 'WORKER') query = query.where('workerUid', '==', principal.uid);
-  else if (principal.role !== 'SUPER_ADMIN') {
-    if (principal.zoneIds.length === 0) return [];
-    query = query.where('zoneId', 'in', principal.zoneIds);
+  const all: Query = db.collection(COMPLAINTS);
+  // Everyone sees what they raised themselves; `citizenUid` is whoever raised it.
+  const queries = [all.where('citizenUid', '==', principal.uid)];
+  if (principal.role === 'SUPER_ADMIN') queries.splice(0, 1, all);
+  else if (principal.role === 'WORKER') queries.push(all.where('workerUid', '==', principal.uid));
+  else if (principal.role !== 'CITIZEN' && principal.zoneIds.length > 0) {
+    queries.push(all.where('zoneId', 'in', principal.zoneIds));
   }
-  // shortcut: up to 500, sorted here to need no composite index; paginate with
-  // an orderBy and indexes once there are more complaints.
-  const snap = await query.limit(500).get();
-  return snap.docs
-    .map((doc) => ({ ...(doc.data() as Omit<Complaint, 'id'>), id: doc.id }))
-    .filter((c) => principal.role !== 'WORKER' || principal.zoneIds.includes(c.zoneId))
+  // shortcut: up to 500 per query, sorted here to need no composite index; paginate
+  // with an orderBy and indexes once there are more complaints.
+  const snaps = await Promise.all(queries.map((q) => q.limit(500).get()));
+  const found = new Map(
+    snaps.flatMap((s) => s.docs).map((doc) => [doc.id, { ...(doc.data() as Omit<Complaint, 'id'>), id: doc.id }]),
+  );
+  return [...found.values()]
+    .filter((c) => mayView(principal, c))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+function mayView(principal: Principal, c: Complaint): boolean {
+  if (principal.role === 'SUPER_ADMIN' || c.citizenUid === principal.uid) return true;
+  if (!principal.zoneIds.includes(c.zoneId)) return false;
+  if (principal.role === 'WORKER') return c.workerUid === principal.uid;
+  return principal.role === 'ADMIN' || principal.role === 'REGION_OFFICER';
 }
 
 /** One complaint, only if this person may see it. Otherwise it does not exist. */
@@ -32,13 +42,7 @@ export async function getComplaint(principal: Principal, id: string): Promise<Co
   const snap = await getDbOrHttp().collection(COMPLAINTS).doc(id).get();
   if (!snap.exists) throw notFound();
   const complaint = { ...(snap.data() as Omit<Complaint, 'id'>), id };
-  const inRegion = principal.zoneIds.includes(complaint.zoneId);
-  const visible =
-    principal.role === 'SUPER_ADMIN' ||
-    (principal.role === 'CITIZEN' && complaint.citizenUid === principal.uid) ||
-    (principal.role === 'WORKER' && complaint.workerUid === principal.uid && inRegion) ||
-    ((principal.role === 'ADMIN' || principal.role === 'REGION_OFFICER') && inRegion);
-  if (!visible) throw notFound();
+  if (!mayView(principal, complaint)) throw notFound();
   return complaint;
 }
 
@@ -74,7 +78,7 @@ export async function createComplaint(
     status: 'submitted',
     workerUid: null,
     workerName: null,
-    updates: [{ status: 'submitted', at: now, byRole: 'CITIZEN', note: null }],
+    updates: [{ status: 'submitted', at: now, byRole: String(principal.role), note: null }],
     createdAt: now,
     updatedAt: now,
   };

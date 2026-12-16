@@ -6,3 +6,6 @@ node_modules/
 !.env.demo
 *serviceAccount*.json
 *service-account*.json
+
+# The file name Firebase gives a downloaded service account key
+*firebase-adminsdk*.json

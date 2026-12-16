@@ -92,3 +92,18 @@ for (const [reason, values] of [
     }
   });
 }
+
+test('a copied .env.example starts the server, and allows an open dashboard', () => {
+  const { readFileSync } = require('node:fs') as typeof import('node:fs');
+  const { parse } = require('dotenv') as typeof import('dotenv');
+  const config = validateEnv(parse(readFileSync('.env.example')));
+  assert.equal(config.DEVICE_API_KEY, undefined);
+  assert.equal(config.SUPER_ADMIN_BOOTSTRAP_EMAIL, undefined);
+  assert.ok(config.RATE_LIMIT_MAX >= 1000);
+});
+
+test('tests do not read credentials from backend/.env', () => {
+  require('../src/config/env');
+  assert.equal(process.env['GOOGLE_APPLICATION_CREDENTIALS'], undefined);
+  assert.equal(process.env['SUPER_ADMIN_BOOTSTRAP_EMAIL'], undefined);
+});

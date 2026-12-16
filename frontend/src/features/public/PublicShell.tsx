@@ -53,9 +53,8 @@ export function PublicShell({ children }: { children: ReactNode }) {
           <p><a href="#/privacy">Privacy Policy</a></p>
         </div>
         <div>
-          <strong>Contact</strong>
-          <p>Email: [contact email to be added]</p>
-          <p>Office: [address to be added]</p>
+          <strong>About</strong>
+          <p>Sensor monitoring, leak alerts, citizen reports and repair tracking in one place.</p>
         </div>
       </footer>
     </div>

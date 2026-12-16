@@ -17,6 +17,7 @@ import { WorkerHome } from '../features/dashboard/WorkerHome.tsx';
 import { Complaints } from '../features/complaints/Complaints.tsx';
 import { Sensors } from '../features/network/Sensors.tsx';
 import { Simulator } from '../features/simulator/Simulator.tsx';
+import { LiveMap } from '../features/map/LiveMap.tsx';
 import { Preview } from '../features/preview/Preview.tsx';
 import { Users } from '../features/users/Users.tsx';
 import { Zones } from '../features/network/Zones.tsx';
@@ -24,6 +25,7 @@ import { Zones } from '../features/network/Zones.tsx';
 const PAGES: Record<RoutePath, () => React.JSX.Element> = {
   dashboard: Dashboard,
   home: Home,
+  map: LiveMap,
   complaints: Complaints,
   zones: Zones,
   sensors: Sensors,

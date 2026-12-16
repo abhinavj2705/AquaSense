@@ -37,7 +37,7 @@ export function Sidebar({ user, route, status, open, onNavigate }: {
       <div className="status">
         {simulation.status !== 'stopped' && <a className="tag" href="#/simulator" onClick={onNavigate}>SIMULATED DATA {simulation.status}</a>}
         <p className={`badge ${status.tone}`}>● {status.text}</p>
-        <button className="logout" onClick={signOut}><Icon name="logout" size={16} /> Sign out</button>
+        <button className="logout" onClick={() => signOut()}><Icon name="logout" size={16} /> Sign out</button>
         <small className="disclaimer">Prototype. Not an official government service.</small>
       </div>
     </aside>

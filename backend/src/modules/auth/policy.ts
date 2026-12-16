@@ -33,7 +33,7 @@ export const PERMISSIONS = {
   simulateReadings: ['SUPER_ADMIN', 'ADMIN'],
   manageUsers: ['SUPER_ADMIN', 'ADMIN'],
   viewAudit: ['SUPER_ADMIN'],
-  reportIssue: ['CITIZEN'],
+  reportIssue: ROLES,
   manageComplaints: ['SUPER_ADMIN', 'ADMIN', 'REGION_OFFICER'],
   workComplaints: ['WORKER'],
 } as const satisfies Record<string, readonly Role[]>;

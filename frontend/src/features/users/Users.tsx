@@ -12,7 +12,8 @@ function AccountCard({ user, zones, onSaved }: { user: User; zones: Zone[]; onSa
   const [zoneIds, setZoneIds] = useState(user.zoneIds);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const locked = user.uid === me.uid || user.role === 'SUPER_ADMIN';
+  const finalRejection = me.role === 'ADMIN' && user.status === 'REJECTED';
+  const locked = user.uid === me.uid || user.role === 'SUPER_ADMIN' || finalRejection;
 
   async function save(status: 'APPROVED' | 'REJECTED') {
     setBusy(true);
@@ -37,7 +38,9 @@ function AccountCard({ user, zones, onSaved }: { user: User; zones: Zone[]; onSa
         {user.role && ` · ${ROLE_LABELS[user.role]}`}
       </p>
       {locked ? (
-        <p className="muted">{user.uid === me.uid ? 'You cannot change your own access.' : 'This account cannot be changed.'}</p>
+        <p className="muted">{user.uid === me.uid ? 'You cannot change your own access.'
+          : finalRejection ? 'Only a Super Admin can restore a rejected account.'
+            : 'This account cannot be changed.'}</p>
       ) : (
         <>
           <label className="field">

@@ -299,7 +299,6 @@ test('complaints: own for citizens, region for officers, assigned for workers', 
   person('wk-south', 'WORKER', ['south']);
   const list = async (auth: string) => (await call('GET', '/complaints', auth)).data;
 
-  assert.equal((await report(officer, 'north')).status, 403);
   const id = (await report(citizen, 'north')).data.id as string;
   assert.equal((await list(citizen)).length, 1);
   assert.equal((await list(neighbour)).length, 0);
@@ -331,6 +330,18 @@ test('complaints: own for citizens, region for officers, assigned for workers', 
   for (const auth of [citizen, worker]) assert.equal((await call('GET', '/workers', auth)).status, 403);
   const areas = (await call('GET', '/areas', citizen)).data;
   assert.deepEqual(Object.keys(areas[0]).sort(), ['id', 'name']);
+});
+
+test('tickets: every role can raise one and sees what they raised', async () => {
+  for (const role of ['CITIZEN', 'WORKER', 'REGION_OFFICER', 'ADMIN', 'SUPER_ADMIN'] as const) {
+    const auth = person('tk-' + role, role, ['north']);
+    // South is outside this person's region: raising there is allowed and stays visible to them.
+    const made = await report(auth, 'south');
+    assert.equal(made.status, 201, role);
+    assert.equal(made.data.updates[0].byRole, role);
+    const list = (await call('GET', '/complaints', auth)).data as { id: string }[];
+    assert.ok(list.some((c) => c.id === made.data.id), role);
+  }
 });
 
 test('pending accounts cannot use complaints', async () => {

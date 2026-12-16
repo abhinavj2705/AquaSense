@@ -48,10 +48,19 @@ export function useDemoToken(token: string): void {
   sessionStorage.setItem(DEMO_KEY, token);
 }
 
+let ending = false;
+
+/** The server no longer accepts this session: clear it and ask to sign in again. */
+export function endSession(): void {
+  if (ending) return;
+  ending = true;
+  void signOut('#/signin');
+}
+
 /** Reloads afterwards, so nothing from the previous account stays in memory. */
-export async function signOut(): Promise<void> {
+export async function signOut(to = ''): Promise<void> {
   sessionStorage.removeItem(DEMO_KEY);
   if (googleConfigured) await (await firebaseAuth()).signOut();
-  location.hash = '';
+  location.hash = to;
   location.reload();
 }

@@ -28,5 +28,6 @@ export const verifyFirebaseToken: VerifyToken = async (token) => {
     email: decoded.email ?? '',
     emailVerified: true,
     name: String(decoded['name'] ?? ''),
+    authTime: decoded.auth_time,
   };
 };

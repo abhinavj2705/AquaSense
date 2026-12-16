@@ -17,3 +17,6 @@ secrets/
 npm-debug.log*
 .DS_Store
 Thumbs.db
+
+# The file name Firebase gives a downloaded service account key
+*firebase-adminsdk*.json

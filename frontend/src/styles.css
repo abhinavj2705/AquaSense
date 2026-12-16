@@ -316,3 +316,90 @@ tbody tr:hover { background: var(--raised); }
 }
 @media (max-width: 760px) { .site-header nav { flex-direction: column; display: none; } .site-header nav.open { display: flex; } }
 @media (prefers-reduced-motion: reduce) { aside, .switch span { transition: none; } }
+
+.scale { font-size: 0.72rem; margin-top: 0.6rem; }
+.breakdown li { min-height: 1.6rem; }
+.breakdown li > span:first-child { white-space: normal; }
+
+/* Live map */
+.map-layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 1rem; align-items: start; }
+.map-card { display: flex; flex-direction: column; gap: 0.75rem; }
+.map-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; }
+.key-chip { display: inline-flex; align-items: center; gap: 0.4rem; border-radius: 999px; font-size: 0.78rem; }
+.map-viewport { overflow: auto; max-height: 72vh; border-radius: 10px; border: 1px solid var(--border); }
+.map-stage { position: relative; }
+.map-stage img, .map-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+:root[data-theme='dark'] .map-stage img { filter: brightness(0.6) saturate(0.8); }
+.map-stage .patch { fill: #eef0ec; }
+:root[data-theme='dark'] .map-stage .patch { fill: #8b9092; }
+.map-stage .water { fill: #176da8; opacity: 0.45; }
+.map-stage .pipe { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.map-stage .main { stroke: #bfefff; stroke-width: 3.2; stroke-dasharray: 8 16; }
+.map-stage .sub { stroke: #0a6fd1; stroke-width: 2.6; stroke-dasharray: 5 19; }
+.pin { display: inline-block; flex: none; width: 13px; height: 13px; border-radius: 50%; border: 2px solid #fff; background: #7d929d; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35); }
+.pin.reporting { background: #2f9e6f; }
+.pin.quiet { background: #d99a2b; }
+.pin.leak { background: #d9364a; }
+.pin.unlinked { background: #7d929d; }
+.map-stage button.pin { position: absolute; width: 18px; height: 18px; min-height: 0; padding: 0; translate: -50% -50%; }
+.map-stage button.pin::after { content: ''; position: absolute; inset: -9px; }
+.map-stage button.pin.selected { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .map-stage .pipe { animation: flow 1s linear infinite; }
+  .map-stage .sub { animation-duration: 1.5s; }
+  .map-stage .paused .pipe { animation-play-state: paused; }
+  .map-stage .pin.leak { animation: ring 1.4s ease-out infinite; }
+}
+@keyframes flow { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+@keyframes ring { from { box-shadow: 0 0 0 0 rgb(217 54 74 / 0.7); } to { box-shadow: 0 0 0 14px rgb(217 54 74 / 0); } }
+@media (max-width: 1100px) { .map-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) { .map-stage { min-width: 640px; } }
+
+/* Clearer, clickable boxes (same colours) */
+.card { border-top: 3px solid var(--sky); }
+a.card.stat { text-decoration: none; color: inherit; position: relative; }
+a.card.stat::after { content: '→'; margin-left: auto; color: var(--muted); }
+.stat strong { font-size: 1.6rem; }
+.card h2 { font-size: 0.95rem; }
+.guide { flex-direction: row; flex-wrap: wrap; gap: 0.6rem; }
+.guide a { flex: 1 1 200px; display: flex; gap: 0.7rem; align-items: center; padding: 0.7rem 0.9rem; border-radius: var(--radius); border: 1px solid var(--mint-border); background: var(--mint); color: var(--text); text-decoration: none; }
+.guide b { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); font-size: 0.8rem; }
+.guide span { display: flex; flex-direction: column; font-size: 0.85rem; }
+.guide small { color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) {
+  a.card.stat, .guide a, .features article, .steps button, .role-picker button { transition: translate 0.15s, box-shadow 0.15s; }
+  a.card.stat:hover, .guide a:hover, .features article:hover, .steps button:hover { translate: 0 -3px; box-shadow: 0 8px 20px rgb(33 53 64 / 0.16); }
+}
+
+/* Role picker, pipe drawing, steps */
+.role-picker { display: flex; flex-direction: column; gap: 0.75rem; }
+.role-picker button { border-radius: 999px; min-height: 38px; }
+.role-picker p { padding: 0.8rem 1rem; border-radius: 10px; background: var(--mint); border: 1px solid var(--mint-border); color: var(--text); min-height: 5rem; }
+.pipe-art { width: 100%; max-width: 30rem; height: auto; margin-top: 1rem; }
+.pipe-art .tube { fill: none; stroke: #5C7A89; stroke-width: 14; stroke-linejoin: round; }
+.pipe-art .water-flow { fill: none; stroke: #bfefff; stroke-width: 4; stroke-dasharray: 8 16; }
+.pipe-art .node { fill: #2f9e6f; stroke: #fff; stroke-width: 3; }
+.pipe-art .node.leak { fill: #d9364a; }
+@media (prefers-reduced-motion: no-preference) {
+  .pipe-art .water-flow { animation: flow 1s linear infinite; }
+  .pipe-art .leak { animation: blink 1.2s ease-in-out infinite; }
+}
+@keyframes blink { 50% { opacity: 0.35; } }
+.steps button { display: flex; flex-direction: column; gap: 0.3rem; text-align: left; background: var(--surface); border-left: 4px solid var(--teal); padding: 1rem; }
+.steps button[aria-pressed='true'] { background: var(--mint); color: var(--text); border-color: var(--accent); }
+.step-detail { margin-top: 1rem; font-size: 1.05rem; }
+
+/* Sign-in layout */
+.public main.auth { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: 2rem; align-items: center; justify-content: center; padding: 2.5rem clamp(1rem, 5vw, 4rem); }
+.auth-side { display: flex; flex-direction: column; gap: 0.9rem; }
+.auth-side h2 { font-size: 1.8rem; line-height: 1.25; margin: 0; }
+.auth .card { width: 100%; box-shadow: 0 16px 40px rgb(33 53 64 / 0.18); }
+.journey { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; list-style: none; font-size: 0.75rem; text-align: center; color: var(--muted); }
+.journey li { border-top: 4px solid var(--border); padding-top: 0.35rem; }
+.journey li.past { border-color: var(--sky); }
+.journey li.now { border-color: var(--accent); color: var(--text); font-weight: 600; }
+@media (max-width: 900px) {
+  .public main.auth { grid-template-columns: minmax(0, 460px); }
+  .auth-side { order: 2; }
+  .role-picker button { min-height: 44px; }
+}

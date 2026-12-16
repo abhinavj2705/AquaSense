@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { niceMax } from '../lib/format.ts';
 import { Icon, type IconName } from './icons.tsx';
 import type { Loaded } from '../lib/useApi.ts';
 import type { AlertStatus, DetectionEventStatus, SensorStatus, ZoneStatus } from '../api/types.ts';
@@ -24,22 +25,25 @@ export function Card({ title, children }: { title?: string; children: ReactNode 
   );
 }
 
-export function StatCard({ label, value, hint, icon = 'drop', warn }: {
+export function StatCard({ label, value, hint, icon = 'drop', warn, href }: {
   label: string;
   value: ReactNode;
   hint?: string | undefined;
   icon?: IconName;
   warn?: boolean;
+  /** Where to go for the records behind the number. */
+  href?: string | undefined;
 }) {
+  const Tag = href ? 'a' : 'section';
   return (
-    <section className={`card stat${warn ? ' warn' : ''}`}>
+    <Tag className={`card stat${warn ? ' warn' : ''}`} href={href}>
       <span className="tile"><Icon name={icon} size={20} /></span>
       <div>
         <strong>{value}</strong>
         <span>{label}</span>
         {hint && <small>{hint}</small>}
       </div>
-    </section>
+    </Tag>
   );
 }
 
@@ -50,9 +54,10 @@ export function Breakdown({ rows, ready }: {
   ready: boolean;
 }) {
   if (!ready) return <p className="muted">Not loaded yet.</p>;
-  const max = Math.max(1, ...rows.map((r) => r.value));
-  if (rows.every((r) => r.value === 0)) return <EmptyState title="Nothing to show yet" hint="Counts appear once there are records." />;
+  const max = niceMax(Math.max(5, ...rows.map((r) => r.value)));
+  const total = rows.reduce((sum, r) => sum + r.value, 0);
   return (
+    <>
     <ul className="breakdown">
       {rows.map((r) => (
         <li key={r.label}>
@@ -62,6 +67,8 @@ export function Breakdown({ rows, ready }: {
         </li>
       ))}
     </ul>
+    <p className="muted scale">{total === 0 ? 'No records yet.' : `Total ${total} · full bar = ${max}`}</p>
+    </>
   );
 }
 
@@ -94,10 +101,10 @@ const TONES: Record<Status, Tone> = {
   anomalous: 'critical',
 };
 
-export function Badge({ status, tone = TONES[status] }: { status: Status; tone?: Tone }) {
+export function Badge({ status, tone = TONES[status], label = status }: { status: Status; tone?: Tone; label?: string }) {
   return (
     <span className={`badge ${tone}`}>
-      <span aria-hidden="true">{ICONS[tone]}</span> {status}
+      <span aria-hidden="true">{ICONS[tone]}</span> {label}
     </span>
   );
 }

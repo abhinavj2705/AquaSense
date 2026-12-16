@@ -68,7 +68,7 @@ export function Complaints() {
 
   return (
     <>
-      <PageHeader title="Complaints" subtitle="Citizen reports, work allocation and repair verification">
+      <PageHeader title="Tickets" subtitle="Reports from residents and staff, work allocation and repair verification">
         <button aria-pressed={showClosed} onClick={() => setShowClosed(!showClosed)}>Show closed</button>
         <button onClick={refresh}>Refresh</button>
       </PageHeader>
@@ -76,7 +76,7 @@ export function Complaints() {
         {({ data }) => {
           const shown = data.filter((c) => showClosed || isOpen(c));
           return shown.length === 0 ? (
-            <Card><EmptyState title="No open complaints" hint="Reports from citizens in your region appear here." /></Card>
+            <Card><EmptyState title="No open tickets" hint="Tickets for your region appear here." /></Card>
           ) : (
             <div className="grid-two">
               {shown.map((c) => (

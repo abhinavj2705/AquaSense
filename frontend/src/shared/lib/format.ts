@@ -1,3 +1,6 @@
+/** What a sensor's stored status means: it is set by hand, not by hearing from the device. */
+export const REGISTRATION = { online: 'Enabled', offline: 'Disabled', maintenance: 'Maintenance' } as const;
+
 /** A round axis maximum at or above `value`, so gridline labels stay readable. */
 export function niceMax(value: number): number {
   if (!(value > 0)) return 1;

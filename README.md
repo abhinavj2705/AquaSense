@@ -138,6 +138,19 @@ variable sets at the top of `styles.css`; the choice is kept in the browser.
 - **Dashboard preview** (Super Admin) shows each role's layout without data and
   without changing anyone's access.
 
+## Sign-in records, zone filter and sensor status
+
+- A sign-in is recorded once per authentication (the ID token's `auth_time`), so
+  token refreshes and reloads are not counted. Stored: account id, email, time.
+  Sign-outs and failed attempts are not recorded.
+- The dashboard zone filter covers zone records, staff, complaints and sign-ins.
+  Accounts with no zone (citizens, applicants) are hidden while it is set.
+  System health and notifications stay system-wide.
+- A sensor's stored status is a registration setting, **not connectivity**.
+  Real online/offline monitoring needs devices reporting on a known interval (a
+  heartbeat), a per-sensor timeout, a scheduled job that marks and alerts on
+  silence, and per-device keys so a heartbeat can be trusted.
+
 ## File storage
 
 ```
@@ -198,7 +211,7 @@ Demo mode needs none. Never commit `.env` files or key files.
 | `HOST`, `PORT` | Listen address | `127.0.0.1`, `3000` |
 | `NODE_ENV` | `production` requires credentials and CORS origins | `development` |
 | `CORS_ORIGINS` | Allowed origins, comma-separated | unset (denied) |
-| `RATE_LIMIT_MAX`, `WRITE_RATE_LIMIT_MAX`, `RATE_LIMIT_WINDOW_MS` | Limits per window. Raise for simulator use | `100`, `30`, `900000` |
+| `RATE_LIMIT_MAX`, `WRITE_RATE_LIMIT_MAX`, `RATE_LIMIT_WINDOW_MS` | Limits per window. Raise for simulator use | `1500`, `30`, `900000` |
 | `ALERT_COOLDOWN_MS` | Quiet time after an alert | `600000` |
 | `BASELINE_MAX_AGE_MS` | Oldest reading used in a baseline | `604800000` |
 | `TRUST_PROXY`, `READINESS_TIMEOUT_MS` | Proxy trust, health probe timeout | `false`, `3000` |
@@ -231,7 +244,7 @@ an approved account (`/me` accepts any signed-in account).
 | `GET /health`, `GET /health/ready` | Anyone |
 | `GET /me` | Any signed-in account |
 | `GET /users`, `PATCH /users/:uid/access` | Super Admin, Admin |
-| `GET /audit` | Super Admin |
+| `GET /audit`, `GET /sign-ins` | Super Admin |
 | `GET /zones`, `/sensors`, `/readings`, `/detection-events`, `/alerts` | Super Admin, Admin, Region Officer |
 | `POST /zones` | Super Admin |
 | `POST /sensors` | Super Admin, Admin |

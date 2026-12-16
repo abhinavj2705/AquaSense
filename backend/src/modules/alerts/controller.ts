@@ -1,7 +1,7 @@
 import type { RequestHandler, Response } from 'express';
 import { principalOf } from '../auth/middleware';
 import { assertZone, zoneScope } from '../auth/policy';
-import { zoneOf } from '../auth/users';
+import { recordAudit, zoneOf } from '../auth/users';
 import { parseQuery } from '../../middleware/validate';
 import { normalizeLimit } from '../../utils/pagination';
 import { listAlertsQuerySchema, alertIdParamsSchema } from './schema';
@@ -39,6 +39,7 @@ export function acknowledgeAlertHandler(service: AlertsService): RequestHandler 
     const { id } = alertIdParamsSchema.parse(req.params);
     await assertAlertInRegion(res, id);
     const alert = await service.acknowledge(id);
+    await recordAudit(principalOf(res), 'ALERT_ACKNOWLEDGED', id);
     res.json({ data: alert });
   };
 }
@@ -48,6 +49,7 @@ export function resolveAlertHandler(service: AlertsService): RequestHandler {
     const { id } = alertIdParamsSchema.parse(req.params);
     await assertAlertInRegion(res, id);
     const alert = await service.resolve(id);
+    await recordAudit(principalOf(res), 'ALERT_RESOLVED', id);
     res.json({ data: alert });
   };
 }

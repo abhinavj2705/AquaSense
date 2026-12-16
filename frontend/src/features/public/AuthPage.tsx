@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../../shared/api/index.ts';
 import { googleConfigured, signInWithGoogle, useDemoToken } from '../auth/session.ts';
+import { PipeArt, RolePicker } from './Showcase.tsx';
 
 const failure = (error: unknown) => {
   const code = (error as { code?: string }).code ?? '';
@@ -43,17 +44,24 @@ export function AuthPage({ mode }: { mode: 'signin' | 'register' }) {
       setMessage(failure(error));
     }
   }
-  const demoSignIn = (persona: string, name?: string) =>
-    attempt(async () => useDemoToken((await api.demoSignIn(persona, name)).data.token));
+  const demoSignIn = (persona: string, name?: string, role?: string) =>
+    attempt(async () => useDemoToken((await api.demoSignIn(persona, name, role)).data.token));
 
   function createDemoAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void demoSignIn('new', String(new FormData(event.currentTarget).get('name') ?? ''));
+    const form = new FormData(event.currentTarget);
+    void demoSignIn('new', String(form.get('name') ?? ''), String(form.get('role') ?? ''));
   }
 
   const busy = state === 'busy';
   return (
     <main className="auth">
+      <section className="auth-side">
+        <h2>One platform, five ways in</h2>
+        <p>Choose a role to see what it opens. An administrator gives you your role after you register.</p>
+        <RolePicker />
+        <PipeArt />
+      </section>
       <section className="card">
         <p><a href="#/">← Back to home</a></p>
         <nav className="tabs" aria-label="Account">
@@ -62,24 +70,31 @@ export function AuthPage({ mode }: { mode: 'signin' | 'register' }) {
         </nav>
         <h1>{register ? 'Create your account' : 'Sign in to AquaSense'}</h1>
         <p>
-          {register
+          {demo
+            ? register
+              ? 'Enter a name, pick a role and you are in. No Google account needed.'
+              : 'Pick who you want to be. No password needed.'
+            : register
             ? 'Register with your Google account. New accounts wait for an administrator to approve them and assign a role.'
             : 'Use the Google account you registered with. You will be taken to your dashboard.'}
         </p>
 
-        <button className="google" disabled={!google || busy} onClick={() => attempt(signInWithGoogle)}>
-          <span aria-hidden="true">G</span> {register ? 'Sign up with Google' : 'Sign in with Google'}
-        </button>
-        {!google && demo !== undefined && (
-          <p className="muted">
-            {demo ? 'Google sign-in is off in the local demonstration.' : 'Google sign-in is not configured on this installation.'}
-          </p>
+        {demo === null && (
+          <button className="google" disabled={!google || busy} onClick={() => attempt(signInWithGoogle)}>
+            <span aria-hidden="true">G</span> {register ? 'Sign up with Google' : 'Sign in with Google'}
+          </button>
         )}
+        {demo === null && !google && <p className="muted">Google sign-in is not set up on this installation yet.</p>}
+        <ol className="journey">
+          <li className={register ? 'now' : 'past'}>Register</li>
+          <li>Get approved</li>
+          <li className={register ? '' : 'now'}>Open your dashboard</li>
+        </ol>
 
         {demo && (
           <div className="demo-access">
             <p className="muted">
-              <strong>Local demonstration access.</strong> Not Google sign-in; accounts reset when the server restarts.
+              <strong>Demo mode.</strong> Not a real login. Accounts and data reset when the server restarts.
             </p>
             {register ? (
               <form onSubmit={createDemoAccount}>
@@ -87,7 +102,17 @@ export function AuthPage({ mode }: { mode: 'signin' | 'register' }) {
                   <span>Your name</span>
                   <input name="name" required maxLength={60} autoComplete="name" />
                 </label>
-                <button className="primary" disabled={busy}>Create demo account</button>
+                <label className="field">
+                  <span>Join as</span>
+                  <select name="role" defaultValue="CITIZEN">
+                    <option value="CITIZEN">Citizen</option>
+                    <option value="WORKER">Field Worker</option>
+                    <option value="REGION_OFFICER">Region Officer</option>
+                    <option value="ADMIN">Admin</option>
+                    <option value="">Wait for approval (see that step)</option>
+                  </select>
+                </label>
+                <button className="primary" disabled={busy}>Create account</button>
               </form>
             ) : (
               <div className="choices">

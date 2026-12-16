@@ -1,7 +1,10 @@
-import 'dotenv/config';
+import { config as loadDotenv } from 'dotenv';
 import { existsSync } from 'node:fs';
 import { z } from 'zod';
 import { parseOrigins } from '../utils/origins';
+
+// Tests must never pick up real credentials from .env and write to a live database.
+if (!process.env['NODE_TEST_CONTEXT']) loadDotenv({ quiet: true });
 
 /**
  * Environment configuration.
@@ -34,7 +37,8 @@ const envSchema = z.object({
   // No default: absence means "deny cross-origin", never wildcard.
   CORS_ORIGINS: z.string().optional(),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(15 * 60 * 1000),
-  RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
+  // Pages refresh every minute: one open dashboard is about 250 reads per window.
+  RATE_LIMIT_MAX: z.coerce.number().int().positive().default(1500),
   WRITE_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
   // Safe default: do not trust proxy headers. Set explicitly for your platform.
   TRUST_PROXY: z.string().default('false'),
@@ -89,7 +93,13 @@ export function parseTrustProxy(raw: string): TrustProxySetting {
 }
 
 export function validateEnv(raw: NodeJS.ProcessEnv): Env {
-  const parsed = envSchema.safeParse(raw);
+  // .env.example leaves these blank, and a blank one means "not set". Settings
+  // with a default are still checked, so an emptied limit stops startup.
+  const blankIsUnset = /^(SUPER_ADMIN_BOOTSTRAP_EMAIL|DEVICE_API_KEY|R2_|FIREBASE_|GOOGLE_)/;
+  const set = Object.fromEntries(
+    Object.entries(raw).filter(([name, value]) => value !== '' || !blankIsUnset.test(name)),
+  );
+  const parsed = envSchema.safeParse(set);
   if (!parsed.success) {
     const details = parsed.error.issues
       .map((issue) => ` - ${issue.path.join('.') || '(root)'}: ${issue.message}`)

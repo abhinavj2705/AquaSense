@@ -9,7 +9,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.test.json",
-    "test": "tsx --test test/health.test.ts test/validation.test.ts test/errors.test.ts test/cors.test.ts test/readiness.test.ts test/ratelimit.test.ts test/ratelimit.write.test.ts test/ratelimit.readings.test.ts test/env.test.ts test/sensors.atomic.test.ts test/detection.test.ts test/readings.errors.test.ts test/readings.api.test.ts test/remediation.test.ts test/anchored.test.ts test/zone.config.test.ts test/idempotency.test.ts test/auth.test.ts test/files.test.ts",
+    "test": "tsx --test test/health.test.ts test/validation.test.ts test/errors.test.ts test/cors.test.ts test/readiness.test.ts test/ratelimit.test.ts test/ratelimit.write.test.ts test/ratelimit.readings.test.ts test/env.test.ts test/sensors.atomic.test.ts test/detection.test.ts test/readings.errors.test.ts test/readings.api.test.ts test/remediation.test.ts test/anchored.test.ts test/zone.config.test.ts test/idempotency.test.ts test/auth.test.ts test/files.test.ts test/signins.test.ts",
     "test:emulator": "tsx --test --test-concurrency=1 test/integration/firestore.emulator.test.ts"
   },
   "keywords": [],

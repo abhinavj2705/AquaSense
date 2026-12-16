@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Overview } from './Overview.tsx';
+import { RaiseTicket } from '../complaints/RaiseTicket.tsx';
 import { useUser } from '../auth/AuthGate.tsx';
 import { api } from '../../shared/api/index.ts';
 import type { Reading } from '../../shared/api/types.ts';
@@ -7,7 +8,7 @@ import { LineChart } from '../../shared/components/charts.tsx';
 import { LastSeen } from '../../shared/components/LastSeen.tsx';
 import { SimulatedTag } from '../simulator/SimulatedTag.tsx';
 import { Async, Badge, Breakdown, Card, EmptyState, PageHeader, StatCard, Table } from '../../shared/components/ui.tsx';
-import { formatAge, formatNumber, formatTime, pageCount } from '../../shared/lib/format.ts';
+import { formatAge, formatNumber, formatTime, pageCount, REGISTRATION } from '../../shared/lib/format.ts';
 import { isSimulated } from '../simulator/simulator.ts';
 import { useApi } from '../../shared/lib/useApi.ts';
 
@@ -43,6 +44,33 @@ function Monitoring({ readings }: { readings: Reading[] }) {
   );
 }
 
+const GUIDE = [
+  ['map', 'Look at the map', 'Red points have a suspected leak.'],
+  ['alerts', 'Handle alerts', 'Acknowledge, then resolve once checked.'],
+  ['complaints', 'Handle tickets', 'Send a worker and verify the result.'],
+  ['analytics', 'Study trends', 'Flow, pressure and estimated loss.'],
+] as const;
+
+/** Plain next steps, so a new user knows what the pages are for. */
+function Guide({ role }: { role: string }) {
+  return (
+    <nav className="guide" aria-label="What to do here">
+      {GUIDE.map(([page, title, text], i) => (
+        <a key={page} href={`#/${page}`}>
+          <b>{i + 1}</b>
+          <span><strong>{title}</strong><small>{text}</small></span>
+        </a>
+      ))}
+      {role === 'SUPER_ADMIN' && (
+        <a href="#/preview">
+          <b>★</b>
+          <span><strong>View other roles</strong><small>See each dashboard layout.</small></span>
+        </a>
+      )}
+    </nav>
+  );
+}
+
 const TITLES = {
   SUPER_ADMIN: ['System dashboard', 'Every region of the water network'],
   ADMIN: ['Administration dashboard', 'Your region: accounts, sensors and alerts'],
@@ -54,13 +82,12 @@ export function Dashboard() {
   const [zoneId, setZone] = useState('');
   const [title, subtitle] = TITLES[role as keyof typeof TITLES];
   // Loaded separately so one failing endpoint does not blank the others.
-  // shortcut: unfiltered latest pages need no composite index; use server-side
-  // filters and counts once there is more than one page of alerts.
+  // shortcut: counts come from the latest 100 records; add count endpoints past that.
   const zones = useApi(() => api.zones({ limit: 100 }));
-  const sensors = useApi(() => api.sensors({ limit: 100 }));
-  const alerts = useApi(() => api.alerts({ limit: 20 }));
-  const readings = useApi(() => api.readings({ limit: 30 }));
-  const events = useApi(() => api.events({ limit: 5 }));
+  const sensors = useApi(() => api.sensors({ zoneId, limit: 100 }), zoneId);
+  const alerts = useApi(() => api.alerts({ zoneId, limit: 100 }), zoneId);
+  const readings = useApi(() => api.readings({ zoneId, limit: 30 }), zoneId);
+  const events = useApi(() => api.events({ zoneId, limit: 5 }), zoneId);
   const server = useApi(api.health);
   const database = useApi(api.ready);
 
@@ -68,9 +95,8 @@ export function Dashboard() {
   const stale = (r: { data: unknown; error: unknown }) =>
     r.error ? (r.data ? 'Could not refresh: older value' : 'Unavailable') : undefined;
   const simulated = readings.data?.data.some((r) => isSimulated(r.clientReadingId));
-  const inZone = (id: string) => !zoneId || id === zoneId;
-  const inAlerts = alerts.data?.data.filter((a) => inZone(a.zoneId)) ?? [];
-  const inSensors = sensors.data?.data.filter((s) => inZone(s.zoneId)) ?? [];
+  const inAlerts = alerts.data?.data ?? [];
+  const inSensors = sensors.data?.data ?? [];
   const open = alerts.data && inAlerts.filter((a) => a.status !== 'resolved').length;
   const resolved = alerts.data && inAlerts.filter((a) => a.status === 'resolved').length;
   const all = [zones, sensors, alerts, readings, events, server, database];
@@ -93,32 +119,34 @@ export function Dashboard() {
         </select>
         <button onClick={() => all.forEach((r) => r.refresh())}>Refresh</button>
       </PageHeader>
+      <Guide role={role} />
+      <RaiseTicket />
       <Overview role={role} zoneId={zoneId} />
       {/* The system overview stays clean; each reading still shows its source below. */}
       {simulated && role !== 'SUPER_ADMIN' && (
         <p className="notice"><SimulatedTag /> The latest readings include simulated sensor data, not real measurements.</p>
       )}
       <div className="grid-cards">
-        <StatCard icon="zones" label="Pipeline zones" value={zones.data ? pageCount(zones.data) : '—'} hint={stale(zones)} />
-        <StatCard icon="sensors" label="Registered sensors" value={sensors.data ? (zoneId ? inSensors.length : pageCount(sensors.data)) : '—'} hint={stale(sensors)} />
-        <StatCard icon="alerts" warn={!!open} label="Open suspected leaks" value={open ?? '—'}
+        <StatCard href="#/zones" icon="zones" label="Pipeline zones" value={zones.data ? (zoneId ? 1 : pageCount(zones.data)) : '—'} hint={stale(zones) ?? (zoneId ? 'Selected zone' : undefined)} />
+        <StatCard href="#/sensors" icon="sensors" label="Registered sensors" value={sensors.data ? pageCount(sensors.data) : '—'} hint={stale(sensors)} />
+        <StatCard href="#/alerts" icon="alerts" warn={!!open} label="Open suspected leaks" value={open ?? '—'}
           hint={stale(alerts) ?? (alerts.data ? `Latest alerts checked: ${alerts.data.data.length}` : undefined)} />
-        <StatCard icon="check" label="Resolved alerts" value={resolved ?? '—'} hint="Among the latest alerts" />
-        <StatCard icon="analytics" label="System health" value={health.value} hint={health.hint} />
+        <StatCard href="#/alerts" icon="check" label="Resolved alerts" value={resolved ?? '—'} hint="Among the latest alerts" />
+        <StatCard icon="analytics" label="System health" value={health.value} hint={zoneId ? `Whole system · ${health.hint}` : health.hint} />
       </div>
 
       <Async result={readings}>
         {({ data }) =>
-          !data.some((r) => inZone(r.zoneId)) ? (
+          data.length === 0 ? (
             <Card title="Flow and pressure">
               <EmptyState title="No readings yet" hint="Charts appear once a sensor reports." />
             </Card>
           ) : (
             <>
-              <Monitoring readings={data.filter((r) => inZone(r.zoneId))} />
+              <Monitoring readings={data} />
               <Card title="Latest readings">
                 <Table
-                  rows={data.filter((r) => inZone(r.zoneId)).slice(0, 6)}
+                  rows={data.slice(0, 6)}
                   columns={[
                     { header: 'State', cell: (r) => (r.detection ? <Badge status={r.detection.anomalous ? 'anomalous' : 'normal'} /> : '—') },
                     { header: 'Device', cell: (r) => r.deviceId },
@@ -139,9 +167,9 @@ export function Dashboard() {
         <Card title="Alert status">
           <Breakdown ready={!!alerts.data} rows={(['active', 'acknowledged', 'resolved'] as const).map((s) => ({ label: s, value: inAlerts.filter((a) => a.status === s).length, warn: s === 'active' }))} />
         </Card>
-        <Card title="Sensor status">
-          <Breakdown ready={!!sensors.data} rows={(['online', 'offline', 'maintenance'] as const).map((s) => ({ label: s, value: inSensors.filter((x) => x.status === s).length, warn: s === 'offline' }))} />
-          <p className="muted">Status is set at registration; connectivity is not tracked.</p>
+        <Card title="Sensor registration">
+          <Breakdown ready={!!sensors.data} rows={(['online', 'offline', 'maintenance'] as const).map((s) => ({ label: REGISTRATION[s], value: inSensors.filter((x) => x.status === s).length }))} />
+          <p className="muted">A setting on each record, not a connection check. Live device status is not monitored.</p>
         </Card>
       </div>
 
@@ -149,7 +177,7 @@ export function Dashboard() {
         <Card title="Suspected leak alerts">
           <Async result={alerts}>
             {({ data }) => {
-              const rows = data.filter((a) => a.status !== 'resolved' && inZone(a.zoneId)).slice(0, 5);
+              const rows = data.filter((a) => a.status !== 'resolved').slice(0, 5);
               return rows.length === 0 ? (
                 <EmptyState title="No open alerts" hint="None among the latest alerts." />
               ) : (

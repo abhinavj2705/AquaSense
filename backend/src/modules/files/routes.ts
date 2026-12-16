@@ -8,7 +8,7 @@ import { HttpError } from '../../utils/httpError';
 import { principalOf, requireApproved } from '../auth/middleware';
 import type { Attachment } from '../complaints/rules';
 import { addAttachment, getComplaint } from '../complaints/service';
-import { detectType, MAX_FILE_BYTES, MAX_FILES_PER_COMPLAINT, uploadKind, visibleFiles } from './rules';
+import { detectType, MAX_FILE_BYTES, MAX_FILES_PER_COMPLAINT, stripJpegMetadata, uploadKind, visibleFiles } from './rules';
 
 export function createFilesRouter(authenticate: RequestHandler, store: FileStore | null): Router {
   const router = Router();
@@ -31,7 +31,8 @@ export function createFilesRouter(authenticate: RequestHandler, store: FileStore
       const kind = uploadKind(principal, complaint);
       const files = requireStore();
 
-      const body = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+      const sent = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+      const body = stripJpegMetadata(sent);
       const detected = detectType(body);
       if (!detected) {
         throw new HttpError(415, 'UNSUPPORTED_FILE', 'Only JPEG, PNG, WebP and PDF files are accepted');

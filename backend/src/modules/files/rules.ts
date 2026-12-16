@@ -23,13 +23,33 @@ export function detectType(bytes: Buffer): { type: string; extension: string } |
 }
 
 /**
+ * Removes the EXIF/XMP segments (APP1) of a JPEG, which hold GPS position and
+ * device details. Anything that does not parse as expected is left as it is.
+ * shortcut: JPEG only; re-encode images if PNG or WebP metadata matters.
+ */
+export function stripJpegMetadata(bytes: Buffer): Buffer {
+  if (!starts(bytes, [0xff, 0xd8])) return bytes;
+  const kept = [bytes.subarray(0, 2)];
+  let at = 2;
+  while (at + 4 <= bytes.length && bytes[at] === 0xff && bytes[at + 1] !== 0xda) {
+    const end = at + 2 + bytes.readUInt16BE(at + 2);
+    if (end > bytes.length) return bytes;
+    if (bytes[at + 1] !== 0xe1) kept.push(bytes.subarray(at, end));
+    at = end;
+  }
+  kept.push(bytes.subarray(at));
+  return Buffer.concat(kept);
+}
+
+/**
  * The kind of file this person may add now. Call only for a complaint they can
  * already see.
  */
 export function uploadKind(principal: Principal, complaint: Complaint): Attachment['kind'] {
   const closed = complaint.status === 'verified' || complaint.status === 'rejected';
   if (closed) throw new HttpError(409, 'COMPLAINT_CLOSED', 'This complaint is closed');
-  if (principal.role === 'CITIZEN') return 'report';
+  const assigned = principal.role === 'WORKER' && complaint.workerUid === principal.uid;
+  if (principal.role === 'CITIZEN' || (complaint.citizenUid === principal.uid && !assigned)) return 'report';
   if (principal.role === 'WORKER') {
     if (complaint.status !== 'accepted' && complaint.status !== 'in_progress') {
       throw forbidden('Accept the work before adding repair photos');

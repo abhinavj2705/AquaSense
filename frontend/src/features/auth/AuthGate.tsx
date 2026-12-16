@@ -41,7 +41,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
         <p role="alert">{state.message}</p>
         <div className="actions">
           <button onClick={check}>Try again</button>
-          <button onClick={signOut}>Sign out</button>
+          <button onClick={() => signOut()}>Sign out</button>
         </div>
       </Screen>
     );
@@ -60,7 +60,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
         <p className="muted">Signed in as {user.email}</p>
         <div className="actions">
           {!rejected && <button onClick={check}>Check again</button>}
-          <button onClick={signOut}>Sign out</button>
+          <button onClick={() => signOut()}>Sign out</button>
         </div>
       </Screen>
     );

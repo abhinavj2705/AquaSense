@@ -20,6 +20,7 @@ const PRIVACY: Section[] = [
   ['Information collected at registration', ['An account record with your name, email address, approval status and creation time.']],
   ['Google account information', ['If Google sign-in is enabled, Google tells us your account identifier, email address, whether it is verified, and your display name. We do not receive your Google password.']],
   ['Profile and role information', ['The role and water zones an administrator assigns to you, and a log of changes to them.']],
+  ['Sign-in records', ['Each time you sign in, the time and your email address are recorded for administrators to review. Passwords and sign-in tokens are not recorded.']],
   ['Complaints and reports', ['The type of problem, your description, the location you type, the area you choose, and the history of how it was handled.']],
   ['Photographs and files', ['Files you or staff attach to a complaint, with their type, size, upload time and uploader. Photographs can contain hidden details such as where they were taken; these are not removed, so check files before uploading.']],
   ['Location information', ['The platform does not request your device location. It holds only the location text you type.']],

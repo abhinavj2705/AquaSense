@@ -15,10 +15,11 @@ export const ROLE_LABELS: Record<Role, string> = {
 export const PAGE_LABELS = {
   dashboard: 'Dashboard',
   home: 'Home',
+  map: 'Live map',
   zones: 'Zones',
   sensors: 'Sensors',
   alerts: 'Alerts',
-  complaints: 'Complaints',
+  complaints: 'Tickets',
   analytics: 'Analytics',
   simulator: 'Simulator',
   users: 'Users',
@@ -27,7 +28,7 @@ export const PAGE_LABELS = {
 } as const;
 export type RoutePath = keyof typeof PAGE_LABELS;
 
-const OPERATIONS: RoutePath[] = ['dashboard', 'zones', 'sensors', 'alerts', 'complaints', 'analytics'];
+const OPERATIONS: RoutePath[] = ['dashboard', 'map', 'zones', 'sensors', 'alerts', 'complaints', 'analytics'];
 
 /** The first entry is where the role lands. */
 export const ROUTES_FOR: Record<Role, readonly RoutePath[]> = {
@@ -40,7 +41,7 @@ export const ROUTES_FOR: Record<Role, readonly RoutePath[]> = {
 
 const GROUPS: [string, RoutePath[]][] = [
   ['Command Centre', ['dashboard', 'home']],
-  ['City Infrastructure', ['zones', 'sensors']],
+  ['City Infrastructure', ['map', 'zones', 'sensors']],
   ['Water Intelligence', ['alerts', 'analytics', 'simulator']],
   ['Field Operations', ['complaints']],
   ['Administration', ['users', 'audit', 'preview']],

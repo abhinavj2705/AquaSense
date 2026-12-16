@@ -7,18 +7,18 @@ import { navGroups, PAGE_LABELS, ROLE_LABELS, type Role } from '../../shared/lib
 const LAYOUTS: Record<Role, { cards: string[]; panels: string[] }> = {
   SUPER_ADMIN: {
     cards: ['Registered users', 'Pending approval', 'Pipeline zones', 'Sensors', 'Open alerts', 'Resolved alerts'],
-    panels: ['Users by role', 'Complaint status', 'Recent complaint activity', 'Regions and zones', 'Flow and pressure', 'Alert status', 'Sensor status'],
+    panels: ['Users by role', 'Recent sign-ins', 'Ticket status', 'Recent ticket activity', 'Regions and zones', 'Flow and pressure', 'Alert status', 'Sensor registration'],
   },
   ADMIN: {
     cards: ['Accounts in scope', 'Pending approval', 'Pipeline zones', 'Sensors', 'Open alerts', 'Resolved alerts'],
-    panels: ['Users by role', 'Complaint status', 'Recent complaint activity', 'Flow and pressure', 'Alert status', 'Sensor status'],
+    panels: ['Users by role', 'Ticket status', 'Recent ticket activity', 'Flow and pressure', 'Alert status', 'Sensor registration'],
   },
   REGION_OFFICER: {
     cards: ['Pipeline zones', 'Sensors', 'Open alerts', 'Resolved alerts'],
-    panels: ['Complaint status', 'Recent complaint activity', 'Flow and pressure', 'Alert status', 'Sensor status'],
+    panels: ['Ticket status', 'Recent ticket activity', 'Flow and pressure', 'Alert status', 'Sensor registration'],
   },
   WORKER: { cards: ['To do', 'High priority', 'Submitted or closed'], panels: ['Assigned work', 'Work history'] },
-  CITIZEN: { cards: ['Open complaints', 'Resolved'], panels: ['Report a water issue', 'My complaints', 'Advisories and nearby offices'] },
+  CITIZEN: { cards: ['Open tickets', 'Resolved'], panels: ['Raise a ticket', 'My tickets', 'Advisories and nearby offices'] },
 };
 
 export function Preview() {

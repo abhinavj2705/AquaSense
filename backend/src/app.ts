@@ -17,6 +17,7 @@ import { createAuthRouter } from './modules/auth/routes';
 import { storeFromEnv, type FileStore } from './lib/fileStore';
 import { createFilesRouter } from './modules/files/routes';
 import { createComplaintsRouter } from './modules/complaints/routes';
+import { createMapRouter } from './modules/map/routes';
 import { verifyFirebaseToken, type VerifyToken } from './modules/auth/verify';
 import { apiLimiter } from './middleware/rateLimit';
 import { notFound } from './middleware/notFound';
@@ -69,6 +70,7 @@ export function createApp(services: AppServices = {}): express.Express {
     services.authenticate ?? createAuthenticate(services.verifyToken ?? verifyFirebaseToken);
   const signedIn = [apiLimiter, authenticate, requireApproved];
   app.use('/api', createAuthRouter(authenticate));
+  app.use('/api', createMapRouter(authenticate));
 
   app.use('/api', createComplaintsRouter(authenticate));
   app.use(

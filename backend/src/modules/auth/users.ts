@@ -6,6 +6,7 @@ import { toIso } from '../../utils/firestore';
 import { assertAccessChange, type AccessChange, type Principal, type Role } from './policy';
 
 const USERS = 'users';
+const SIGN_INS = 'signInEvents';
 const AUDIT = 'auditLogs';
 /** Exists once the first Super Admin has been created; never written again. */
 const BOOTSTRAP = 'system/superAdminBootstrap';
@@ -16,6 +17,8 @@ export interface Identity {
   email: string;
   emailVerified: boolean;
   name: string;
+  /** When the person actually authenticated (seconds). Unchanged by token refreshes. */
+  authTime?: number;
 }
 
 function toPrincipal(uid: string, data: Record<string, unknown>): Principal {
@@ -48,6 +51,47 @@ export async function signIn(
   identity: Identity,
   bootstrapEmail = env.SUPER_ADMIN_BOOTSTRAP_EMAIL,
 ): Promise<Principal> {
+  const { principal, lastAuthTime } = await accountFor(identity, bootstrapEmail);
+  if (identity.authTime !== undefined && identity.authTime > lastAuthTime) {
+    // A failed log entry must not lock anyone out.
+    await recordSignIn(identity.uid, identity.authTime).catch(() => console.error('Could not record a sign-in'));
+  }
+  return principal;
+}
+
+/**
+ * One event per authentication: a refreshed token carries the same authTime, so
+ * it adds nothing. No token or credential is stored.
+ */
+async function recordSignIn(uid: string, authTime: number): Promise<void> {
+  const db = getDbOrHttp();
+  await db.runTransaction(async (tx) => {
+    const userRef = db.collection(USERS).doc(uid);
+    const user = (await tx.get(userRef)).data();
+    if (!user || authTime <= Number(user['lastAuthTime'] ?? 0)) return;
+    tx.update(userRef, { lastAuthTime: authTime });
+    tx.set(db.collection(SIGN_INS).doc(`${uid}-${Math.floor(authTime * 1000)}`), {
+      uid,
+      email: user['email'] ?? '',
+      createdAt: Timestamp.fromMillis(Math.floor(authTime * 1000)),
+    });
+  });
+}
+
+export async function listSignIns() {
+  const snap = await getDbOrHttp().collection(SIGN_INS).orderBy('createdAt', 'desc').limit(100).get();
+  return snap.docs.map((doc) => ({
+    id: doc.id,
+    uid: String(doc.data()['uid'] ?? ''),
+    email: String(doc.data()['email'] ?? ''),
+    createdAt: toIso(doc.data()['createdAt']),
+  }));
+}
+
+async function accountFor(
+  identity: Identity,
+  bootstrapEmail: string | undefined,
+): Promise<{ principal: Principal; lastAuthTime: number }> {
   const db = getDbOrHttp();
   const userRef = db.collection(USERS).doc(identity.uid);
   const mayBootstrap =
@@ -58,10 +102,13 @@ export async function signIn(
   const existing = await userRef.get();
   if (existing.exists) {
     const principal = toPrincipal(identity.uid, existing.data() ?? {});
-    if (!mayBootstrap || principal.role === 'SUPER_ADMIN') return principal;
+    if (!mayBootstrap || principal.role === 'SUPER_ADMIN') {
+      return { principal, lastAuthTime: Number(existing.data()?.['lastAuthTime'] ?? 0) };
+    }
   }
 
-  return db.runTransaction(async (tx) => {
+  const lastAuthTime = Number(existing.data()?.['lastAuthTime'] ?? 0);
+  const principal = await db.runTransaction(async (tx) => {
     const [bootstrapGroup, bootstrapId] = BOOTSTRAP.split('/') as [string, string];
     const bootstrapRef = db.collection(bootstrapGroup).doc(bootstrapId);
     const bootstrap = await tx.get(bootstrapRef);
@@ -84,6 +131,7 @@ export async function signIn(
     tx.create(userRef, data);
     return toPrincipal(identity.uid, data);
   });
+  return { principal, lastAuthTime };
 }
 
 /** An Admin sees unassigned accounts and staff inside their own region. */
@@ -133,6 +181,18 @@ export async function setAccess(
     );
     return { ...target, ...update };
   });
+}
+
+/** For actions that have no transaction of their own. A failed entry is logged, not fatal. */
+export async function recordAudit(actor: Principal, action: string, targetId: string): Promise<void> {
+  try {
+    const db = getDbOrHttp();
+    await db.runTransaction(async (tx) => {
+      tx.set(db.collection(AUDIT).doc(auditId()), auditEntry(actor, action, targetId, {}));
+    });
+  } catch {
+    console.error('Could not write an audit entry');
+  }
 }
 
 export async function listAudit() {

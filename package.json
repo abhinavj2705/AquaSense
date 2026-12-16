@@ -13,6 +13,10 @@
     "typecheck": "npm --prefix backend run typecheck && npm --prefix frontend run typecheck",
     "test": "node --test scripts/dev.test.mjs && npm --prefix backend test && npm --prefix frontend test",
     "build": "npm --prefix backend run build && npm --prefix frontend run build",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "check:firebase": "node scripts/check-firebase.mjs"
+  },
+  "dependencies": {
+    "firebase": "^13.5.1"
   }
 }

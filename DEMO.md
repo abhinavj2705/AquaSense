@@ -91,7 +91,7 @@ For real Firestore, copy `backend/.env.example` to `backend/.env` (ignored by Gi
 | `HOST` / `PORT` | Listen address and port | `127.0.0.1` / `3000` |
 | `NODE_ENV` | `production` requires credentials and CORS origins | `development` |
 | `CORS_ORIGINS` | Allowed browser origins (not needed with the dev proxy) | none |
-| `RATE_LIMIT_MAX` / `WRITE_RATE_LIMIT_MAX` | Per 15 minutes. **Raise for a demo** (10000 / 1000) | 100 / 30 |
+| `RATE_LIMIT_MAX` / `WRITE_RATE_LIMIT_MAX` | Per 15 minutes. **Raise for a demo** (10000 / 1000) | 1500 / 30 |
 | `RATE_LIMIT_WINDOW_MS` | Rate limit window | 900000 |
 | `ALERT_COOLDOWN_MS` | Quiet time after an alert; `0` to repeat a demo | 600000 |
 | `BASELINE_MAX_AGE_MS` | Oldest reading used for a baseline | 604800000 |

@@ -5,6 +5,7 @@ import type { Complaint } from '../../shared/api/types.ts';
 import { Async, Card, EmptyState, PageHeader, StatCard } from '../../shared/components/ui.tsx';
 import { useApi } from '../../shared/lib/useApi.ts';
 import { ComplaintCard, isOpen, useChange } from '../complaints/parts.tsx';
+import { RaiseTicket } from '../complaints/RaiseTicket.tsx';
 
 const RANK = { high: 0, normal: 1, low: 2 };
 
@@ -40,7 +41,7 @@ function Job({ job, onDone }: { job: Complaint; onDone: () => void }) {
 }
 
 export function WorkerHome() {
-  const { name } = useUser();
+  const { name, uid } = useUser();
   const jobs = useApi(api.complaints);
   return (
     <>
@@ -49,8 +50,10 @@ export function WorkerHome() {
       </PageHeader>
       <Async result={jobs}>
         {({ data }) => {
-          const active = data.filter((c) => isOpen(c) && c.status !== 'completed').sort((a, b) => RANK[a.priority] - RANK[b.priority]);
-          const history = data.filter((c) => !active.includes(c));
+          const mine = data.filter((c) => c.workerUid === uid);
+          const active = mine.filter((c) => isOpen(c) && c.status !== 'completed').sort((a, b) => RANK[a.priority] - RANK[b.priority]);
+          const history = mine.filter((c) => !active.includes(c));
+          const raised = data.filter((c) => c.citizenUid === uid && c.workerUid !== uid);
           return (
             <>
               <div className="grid-cards">
@@ -59,13 +62,16 @@ export function WorkerHome() {
                 <StatCard icon="check" label="Submitted or closed" value={history.length} />
               </div>
               {active.length === 0 && <Card><EmptyState title="No work assigned" hint="Your supervisor assigns tasks to you." /></Card>}
-              <div className="grid-two">{active.map((c) => <Job key={`${c.id}-${c.updatedAt}-${c.files?.length}`} job={c} onDone={jobs.refresh} />)}</div>
+              {active.length > 0 && <div className="grid-two">{active.map((c) => <Job key={`${c.id}-${c.updatedAt}-${c.files?.length}`} job={c} onDone={jobs.refresh} />)}</div>}
               {history.length > 0 && <h2>Work history</h2>}
-              <div className="grid-two">{history.map((c) => <ComplaintCard key={c.id} complaint={c} />)}</div>
+              {history.length > 0 && <div className="grid-two">{history.map((c) => <ComplaintCard key={c.id} complaint={c} />)}</div>}
+              {raised.length > 0 && <h2>Tickets I raised</h2>}
+              {raised.length > 0 && <div className="grid-two">{raised.map((c) => <ComplaintCard key={c.id} complaint={c} />)}</div>}
             </>
           );
         }}
       </Async>
+      <RaiseTicket onRaised={jobs.refresh} />
     </>
   );
 }
