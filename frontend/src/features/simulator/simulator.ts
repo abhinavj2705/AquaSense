@@ -10,10 +10,16 @@ export const isSimulated = (clientReadingId: string | null): boolean =>
   clientReadingId?.startsWith(SIMULATED_PREFIX) ?? false;
 
 export const MODES = {
-  normal: 'Normal flow',
+  normal: 'Normal pipeline operation',
+  'gradual-drop': 'Gradual pressure drop',
+  'low-pressure': 'Sudden pressure drop',
   'high-flow': 'High flow',
-  'low-pressure': 'Low pressure',
   combined: 'High flow + low pressure',
+  blockage: 'Blockage with water still coming in',
+  'tank-rising': 'Tank level rising',
+  overflow: 'Critical overflow risk',
+  recovery: 'Recovery after an incident',
+  disconnected: 'Sensor disconnected',
   intermittent: 'Intermittent readings',
 } as const;
 export type Mode = keyof typeof MODES;
@@ -28,6 +34,8 @@ export interface Settings {
   intervalSeconds: number;
   /** The run stops by itself after this many ticks. */
   maxReadings: number;
+  /** The chosen sensor has a configured tank, so normal readings report its level too. */
+  hasTank?: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -110,6 +118,8 @@ export function createSimulator({
   let sequence = 0;
   let retry: ReadingInput | null = null;
   let lastStored: ReadingInput | null = null;
+  /** Readings sent since the mode was chosen, so a scenario can develop over time. */
+  let step = 0;
 
   const set = (patch: Partial<Snapshot>) => {
     state = { ...state, ...patch };
@@ -134,14 +144,36 @@ export function createSimulator({
     return Math.max(0, Math.round(value * factor * 100) / 100);
   };
 
+  /** Tank level and downstream flow for this step, or nothing for a plain pipe sensor. */
+  function tankValues(flow: number): Pick<ReadingInput, 'tankLevelPct' | 'downstreamFlowRate'> {
+    const at = (level: number, share: number) => ({
+      tankLevelPct: Math.min(99, Math.max(0, level)),
+      downstreamFlowRate: Math.round(flow * share * 100) / 100,
+    });
+    switch (state.settings.mode) {
+      case 'blockage': return at(Math.min(80, 45 + step * 4), 0.2);
+      case 'tank-rising': return at(Math.min(80, 55 + step * 4), 0.95);
+      case 'overflow': return at(82 + step * 3, 0.1);
+      case 'recovery': return at(Math.max(35, 75 - step * 10), 1);
+      default: return state.settings.hasTank ? at(35, 1) : {};
+    }
+  }
+
   function nextReading(): ReadingInput {
     const s = state.settings;
+    step += 1;
     const high = s.mode === 'high-flow' || s.mode === 'combined';
     const low = s.mode === 'low-pressure' || s.mode === 'combined';
+    const pressure =
+      s.mode === 'gradual-drop'
+        ? s.normalPressure - (s.normalPressure - s.lowPressure) * Math.min(1, step / 10)
+        : low ? s.lowPressure : s.normalPressure;
+    const flowRate = vary(high ? s.highFlow : s.normalFlow);
     return {
       deviceId: state.deviceId,
-      flowRate: vary(high ? s.highFlow : s.normalFlow),
-      pressure: vary(low ? s.lowPressure : s.normalPressure),
+      flowRate,
+      pressure: vary(pressure),
+      ...tankValues(flowRate),
       recordedAt: new Date().toISOString(),
       clientReadingId: `${SIMULATED_PREFIX}${crypto.randomUUID()}`,
     };
@@ -157,7 +189,7 @@ export function createSimulator({
         ? ['Already stored; nothing new written']
         : [detection?.anomalous ? `Abnormal (${detection.streak} in a row)` : 'Normal'];
       if (meta.eventCreated) parts.push('detection event recorded');
-      if (meta.alertCreated) parts.push('alert raised');
+      if (meta.alertCreated) parts.push(detection?.anomalous ? 'alert raised' : 'blockage or tank alert raised');
       if (!meta.duplicate && meta.alertSuppressedReason) {
         parts.push(`no new alert: ${meta.alertSuppressedReason.replaceAll('_', ' ')}`);
       }
@@ -201,7 +233,9 @@ export function createSimulator({
       }
       set({ ticks: state.ticks + 1 });
     }
-    if (!retry && state.settings.mode === 'intermittent' && random() < 0.5) {
+    if (!retry && state.settings.mode === 'disconnected') {
+      record({ reading: null, outcome: 'dropout', message: 'Sensor disconnected: nothing sent' });
+    } else if (!retry && state.settings.mode === 'intermittent' && random() < 0.5) {
       record({ reading: null, outcome: 'dropout', message: 'Simulated dropout: nothing sent' });
     } else {
       await transmit(retry ?? nextReading(), owner);
@@ -225,6 +259,7 @@ export function createSimulator({
     configure(patch: Partial<Settings>, deviceId?: string) {
       const settings = { ...state.settings, ...patch };
       settings.intervalSeconds = Math.max(1, settings.intervalSeconds);
+      if (patch.mode && patch.mode !== state.settings.mode) step = 0;
       set({ settings, ...(deviceId !== undefined && state.status === 'stopped' ? { deviceId } : {}) });
     },
     start() {
@@ -233,6 +268,7 @@ export function createSimulator({
       failures = 0;
       retry = null;
       lastStored = null;
+      step = 0;
       set({ status: 'running', log: [], stored: 0, ticks: 0, notice: null });
       plan(0);
     },

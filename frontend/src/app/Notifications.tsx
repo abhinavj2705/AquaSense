@@ -1,3 +1,4 @@
+import { KIND_LABELS } from '../features/alerts/kinds.ts';
 import { api } from '../shared/api/index.ts';
 import type { Alert, User } from '../shared/api/types.ts';
 import { Icon } from '../shared/components/icons.tsx';
@@ -21,7 +22,7 @@ export function Notifications({ role }: { role: Role }) {
 
   const notices: Notice[] = [
     ...(alerts.data?.data ?? []).filter((a) => a.status === 'active').map((a) => ({
-      id: a.id, title: 'Suspected leak alert', detail: `${a.deviceId} · ${formatAge(a.createdAt)}`,
+      id: a.id, title: `${KIND_LABELS[a.kind]} alert`, detail: `${a.deviceId} · ${formatAge(a.createdAt)}`,
       href: `#/alerts/${a.id}`, urgent: true,
     })),
     ...(users.data?.data ?? []).filter((u) => u.status === 'PENDING').map((u) => ({

@@ -14,6 +14,7 @@ const columns: Column<Sensor>[] = [
   { header: 'Sensor ID', cell: (s) => <code title={s.id}>{s.id.slice(0, 10)}…</code> },
   { header: 'Zone', cell: (s) => s.zoneName },
   { header: 'Type', cell: (s) => s.type },
+  { header: 'Tank', cell: (s) => (s.tank ? `${s.tank.warningPct} / ${s.tank.criticalPct} / ${s.tank.emergencyPct}%` : '—') },
   { header: 'Registration', cell: (s) => <Badge status={s.status} tone="neutral" label={REGISTRATION[s.status]} /> },
   { header: 'Last seen', cell: (s) => <LastSeen at={s.lastSeenAt} /> },
 ];
@@ -53,6 +54,14 @@ export function Sensors() {
             name: v.name!,
             zoneId: v.zoneId!,
             type: v.type as SensorType,
+            ...(v.warningPct && {
+              tank: {
+                warningPct: Number(v.warningPct),
+                criticalPct: Number(v.criticalPct),
+                emergencyPct: Number(v.emergencyPct),
+                ...(v.capacityLitres && { capacityLitres: Number(v.capacityLitres) }),
+              },
+            }),
           });
           sensors.refresh();
           return `Sensor "${data.name}" registered.`;
@@ -73,6 +82,10 @@ export function Sensors() {
             <option>combined</option><option>flow</option><option>pressure</option>
           </select>
         </Field>
+        <Field label="Tank warning level % (only for a tank)"><input name="warningPct" type="number" min={1} max={100} /></Field>
+        <Field label="Tank critical level %"><input name="criticalPct" type="number" min={1} max={100} /></Field>
+        <Field label="Tank emergency level %"><input name="emergencyPct" type="number" min={1} max={100} /></Field>
+        <Field label="Tank capacity in litres (if known)"><input name="capacityLitres" type="number" min={1} /></Field>
       </CreateForm>}
     </>
   );

@@ -403,3 +403,65 @@ a.card.stat::after { content: '→'; margin-left: auto; color: var(--muted); }
   .auth-side { order: 2; }
   .role-picker button { min-height: 44px; }
 }
+
+/* Map: 2D additions and the 3D view */
+.map-stage .hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
+.map-stage .halo { fill: none; stroke: #ffd24a; stroke-width: 11; opacity: 0.85; stroke-linecap: round; }
+.map-stage .alerting .halo { stroke: #d9364a; }
+.map-viewport { cursor: grab; }
+.map-stage button.pin.is-tank { border-radius: 4px; width: 22px; height: 22px; }
+.pin.blocked, .marker.blocked circle { background: #8e3fb5; fill: #8e3fb5; }
+.check { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.8rem; min-height: 40px; }
+.view-switch button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+button.link { background: none; border: 0; padding: 0; min-height: 0; text-decoration: underline; color: inherit; cursor: pointer; }
+ul.plain { list-style: none; padding: 0; display: grid; gap: 0.35rem; }
+.view3d { width: 100%; height: auto; min-height: 320px; max-height: 72vh; touch-action: none; user-select: none; cursor: grab; border-radius: 10px; border: 1px solid var(--border); background: linear-gradient(#dfeaf0, #b9c9d3); }
+:root[data-theme='dark'] .view3d { background: linear-gradient(#15242c, #0b151b); }
+:root[data-theme='dark'] .view3d image { filter: brightness(0.6) saturate(0.8); }
+.view3d .ground { pointer-events: none; }
+.view3d .ground.see-through { opacity: 0.55; }
+.view3d .patch { fill: #eef0ec; }
+.view3d .water { fill: #176da8; opacity: 0.45; }
+.view3d path { stroke-linecap: round; stroke-linejoin: round; }
+.view3d .tube { cursor: pointer; }
+.view3d .tube path { fill: none; }
+.view3d .tube .shade { stroke: #123047; stroke-width: 11; }
+.view3d .tube .side { stroke: #1d5f8f; stroke-width: 10; }
+.view3d .tube .top { stroke: #3f97cf; stroke-width: 7; }
+.view3d .tube .water-flow { stroke: #e8fbff; stroke-width: 2; stroke-dasharray: 8 16; }
+.view3d .tube.sub .shade { stroke-width: 7; }
+.view3d .tube.sub .side { stroke: #2a6f79; stroke-width: 6; }
+.view3d .tube.sub .top { stroke: #52b7bd; stroke-width: 4; }
+.view3d .tube.sub .water-flow { stroke-width: 1.4; }
+.view3d .tube.chosen .top { stroke: #ffd24a; }
+.view3d .tube.alerting .top { stroke: #e0485b; }
+.view3d .marker { cursor: pointer; }
+.view3d .marker line { stroke: #30444f; stroke-width: 2; }
+.view3d .marker circle { stroke: #fff; stroke-width: 2.5; }
+.view3d .marker.reporting circle { fill: #2f9e6f; }
+.view3d .marker.quiet circle { fill: #d99a2b; }
+.view3d .marker.leak circle { fill: #d9364a; }
+.view3d .marker.unlinked circle { fill: #7d929d; }
+.view3d .marker.selected circle { stroke: #ffd24a; stroke-width: 4; }
+.view3d .marker text { font-size: 17px; font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 4; fill: #14252e; }
+.view3d .tank3d .shell { fill: rgb(200 225 240 / 0.3); stroke: #2b4a5c; stroke-width: 2; }
+.view3d .tank3d .fill { fill: #2f86c8; opacity: 0.85; }
+.view3d .tank3d.warning .fill { fill: #d99a2b; }
+.view3d .tank3d.critical .fill, .view3d .tank3d.emergency .fill { fill: #d9364a; }
+@media (prefers-reduced-motion: no-preference) {
+  .view3d .water-flow { animation: flow 1s linear infinite; }
+  .view3d.paused .water-flow { animation-play-state: paused; }
+}
+.incidents { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
+.incidents li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; background: var(--surface); border: 1px solid var(--border); border-left: 5px solid var(--warning); border-radius: 10px; padding: 0.7rem 0.9rem; }
+.incidents li.urgent { border-left-color: var(--critical); background: var(--terracotta-bg); }
+.incidents li a { margin-left: auto; }
+.severity { border-radius: 999px; padding: 0.15rem 0.7rem; font-size: 0.78rem; font-weight: 700; background: #2f9e6f; color: #fff; }
+.severity.warning { background: #f0b23c; color: #2b1d00; }
+.severity.critical { background: #c9303f; }
+.severity.emergency { background: #7a0f1c; }
+.level { position: relative; height: 22px; border-radius: 6px; background: var(--border); overflow: hidden; }
+.level span { display: block; height: 100%; background: #2f86c8; transition: width 0.4s; }
+.level.warning span { background: #f0b23c; }
+.level.critical span, .level.emergency span { background: #c9303f; }
+.level i { position: absolute; top: 0; bottom: 0; width: 2px; background: #14252e; opacity: 0.55; }

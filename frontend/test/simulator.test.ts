@@ -154,3 +154,19 @@ test('zone-based defaults are clearly abnormal when high or low', () => {
     normalFlow: 22, highFlow: 60, normalPressure: 2.5, lowPressure: 0.6,
   });
 });
+
+test('a blockage scenario sends a rising tank with restricted downstream flow, and disconnected sends nothing', async () => {
+  const h = harness();
+  h.sim.configure({ mode: 'blockage' });
+  h.sim.start();
+  await h.step();
+  await h.step();
+  assert.deepEqual(h.sent.map((r) => r.tankLevelPct), [49, 53]);
+  assert.ok(h.sent[0]!.downstreamFlowRate! < h.sent[0]!.flowRate * 0.6);
+  h.sim.configure({ mode: 'disconnected' });
+  await h.step();
+  assert.equal(h.sent.length, 2);
+  h.sim.configure({ mode: 'normal' });
+  await h.step();
+  assert.equal(h.sent[2]!.tankLevelPct, undefined, 'a plain pipe sensor reports no tank');
+});

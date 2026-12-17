@@ -79,6 +79,7 @@ export function makeZone(overrides: Partial<PipelineZone> = {}): PipelineZone {
 export function makeSensor(overrides: Partial<Sensor> = {}): Sensor {
   return {
     id: 'sensor-1',
+    tank: null,
     deviceId: 'DEV-1',
     name: 'Test Sensor',
     zoneId: 'zone-1',
@@ -115,6 +116,8 @@ function eventFromDraft(draft: DetectionEventDraft): DetectionEvent {
 
 function alertFromDraft(draft: SuspectedAlertDraft): SuspectedAlert {
   return {
+    severity: null,
+    tankLevelPct: null,
     id: draft.id,
     sensorId: draft.sensorId,
     deviceId: draft.deviceId,
@@ -339,6 +342,8 @@ export class MemoryPipeline {
       });
 
       const reading: Reading = {
+        tankLevelPct: null,
+        downstreamFlowRate: null,
         id: readingId,
         sensorId: sensor.id,
         deviceId: sensor.deviceId,

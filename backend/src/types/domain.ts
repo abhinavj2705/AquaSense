@@ -2,6 +2,22 @@ export type ZoneStatus = 'active' | 'inactive' | 'maintenance';
 export type SensorType = 'flow' | 'pressure' | 'combined';
 export type SensorStatus = 'online' | 'offline' | 'maintenance';
 export type AnomalyReason = 'HIGH_FLOW' | 'LOW_PRESSURE';
+export type TankReason = 'TANK_HIGH' | 'FLOW_RESTRICTED' | 'TANK_RISING';
+export type TankSeverity = 'normal' | 'warning' | 'critical' | 'emergency';
+export type AlertKind = 'suspected_leak' | 'suspected_blockage' | 'overflow_risk';
+
+/** A holding tank this sensor monitors. Only what someone configured. */
+export interface TankConfig {
+  warningPct: number;
+  criticalPct: number;
+  emergencyPct: number;
+  capacityLitres?: number | undefined;
+}
+
+export interface TankAssessment {
+  severity: TankSeverity;
+  reasons: TankReason[];
+}
 /**
  * - `linked`: the event points at an alert (`alertId` is set). `alertRelation`
  *   says whether this event created it or an earlier alert covers it.
@@ -59,6 +75,7 @@ export interface Sensor {
   zoneName: string;
   type: SensorType;
   status: SensorStatus;
+  tank: TankConfig | null;
   lastSeenAt: string | null;
   createdAt: string | null;
   updatedAt: string | null;
@@ -107,6 +124,9 @@ export interface Reading {
   ingestedAt: string | null;
   clientReadingId: string | null;
   detection: ReadingDetection | null;
+  /** Optional measurements; null when the device does not send them. */
+  tankLevelPct: number | null;
+  downstreamFlowRate: number | null;
 }
 
 export interface ObservedMeasurements {
@@ -141,10 +161,13 @@ export interface SuspectedAlert {
   zoneId: string;
   detectionEventId: string;
   status: AlertStatus;
-  /** Suspected only. Never a confirmed leak in this stage. */
-  kind: 'suspected_leak';
+  /** Suspected only. Never a confirmed leak or blockage in this stage. */
+  kind: AlertKind;
+  /** Set for tank and blockage alerts only. */
+  severity: TankSeverity | null;
+  tankLevelPct: number | null;
   confirmed: false;
-  reasons: AnomalyReason[];
+  reasons: (AnomalyReason | TankReason)[];
   observed: ObservedMeasurements;
   thresholds: DetectionThresholds;
   baseline: DetectionBaseline;

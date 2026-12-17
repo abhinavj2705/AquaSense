@@ -4,6 +4,14 @@ export type ZoneStatus = 'active' | 'inactive' | 'maintenance';
 export type SensorType = 'flow' | 'pressure' | 'combined';
 export type SensorStatus = 'online' | 'offline' | 'maintenance';
 export type AnomalyReason = 'HIGH_FLOW' | 'LOW_PRESSURE';
+export type TankReason = 'TANK_HIGH' | 'FLOW_RESTRICTED' | 'TANK_RISING';
+export type TankSeverity = 'normal' | 'warning' | 'critical' | 'emergency';
+export interface TankConfig {
+  warningPct: number;
+  criticalPct: number;
+  emergencyPct: number;
+  capacityLitres?: number;
+}
 export type AlertStatus = 'active' | 'acknowledged' | 'resolved';
 export type DetectionEventStatus = 'linked' | 'suppressed' | 'open';
 export type SuppressionReason = 'active_alert' | 'cooldown' | 'episode_alert_resolved';
@@ -34,6 +42,7 @@ export interface Sensor {
   zoneName: string;
   type: SensorType;
   status: SensorStatus;
+  tank: TankConfig | null;
   lastSeenAt: string | null;
   createdAt: string | null;
   updatedAt: string | null;
@@ -52,6 +61,8 @@ export interface Thresholds {
 }
 
 export interface Reading {
+  tankLevelPct: number | null;
+  downstreamFlowRate: number | null;
   id: string;
   sensorId: string;
   deviceId: string;
@@ -96,10 +107,13 @@ export interface DetectionEvent extends DetectionRecord {
   suppressionReason: SuppressionReason | null;
 }
 
-export interface Alert extends DetectionRecord {
+export interface Alert extends Omit<DetectionRecord, 'reasons'> {
+  reasons: (AnomalyReason | TankReason)[];
+  severity: TankSeverity | null;
+  tankLevelPct: number | null;
   detectionEventId: string;
   status: AlertStatus;
-  kind: 'suspected_leak';
+  kind: 'suspected_leak' | 'suspected_blockage' | 'overflow_risk';
   confirmed: false;
   acknowledgedAt: string | null;
   resolvedAt: string | null;
@@ -130,6 +144,7 @@ export interface SensorInput {
   name: string;
   zoneId: string;
   type: SensorType;
+  tank?: TankConfig;
 }
 
 /** The body of POST /api/sensors/readings, as the simulator (or a device) sends it. */
@@ -137,6 +152,8 @@ export interface ReadingInput {
   deviceId: string;
   flowRate: number;
   pressure: number;
+  tankLevelPct?: number;
+  downstreamFlowRate?: number;
   recordedAt: string;
   clientReadingId: string;
 }

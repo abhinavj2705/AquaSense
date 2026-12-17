@@ -8,6 +8,7 @@ import { formatNumber, formatTime } from '../../shared/lib/format.ts';
 import { isSimulated } from '../simulator/simulator.ts';
 import { useAlertActions } from './useAlertActions.ts';
 import { useApi } from '../../shared/lib/useApi.ts';
+import { ADVICE, KIND_LABELS, SEVERITY_LABELS, why } from './kinds.ts';
 
 function Facts({ items }: { items: [string, ReactNode][] }) {
   return (
@@ -89,7 +90,7 @@ export function AlertDetail({ id }: { id: string }) {
 
   return (
     <>
-      <PageHeader title="Suspected leak" subtitle="Not confirmed. Inspect the pipeline before drawing conclusions.">
+      <PageHeader title="Alert details" subtitle="Not confirmed. Inspect on site before drawing conclusions.">
         <a href="#/alerts">← All alerts</a>
         <button onClick={alerts.refresh}>Refresh</button>
       </PageHeader>
@@ -112,7 +113,9 @@ export function AlertDetail({ id }: { id: string }) {
                 <Facts
                   items={[
                     ['Alert ID', <code>{alert.id}</code>],
-                    ['Type', 'Suspected leak'],
+                    ['Type', KIND_LABELS[alert.kind]],
+                    ...(alert.severity ? [['Severity', SEVERITY_LABELS[alert.severity]] as [string, string]] : []),
+                    ...(alert.tankLevelPct === null ? [] : [['Tank level', `${formatNumber(alert.tankLevelPct)}%`] as [string, string]]),
                     ['Status', <Badge status={alert.status} />],
                     ['Sensor', sensor ? `${sensor.name} (${alert.deviceId})` : alert.deviceId],
                     ['Pipeline zone', zone?.name ?? <code>{alert.zoneId}</code>],
@@ -122,6 +125,8 @@ export function AlertDetail({ id }: { id: string }) {
                     ['Resolved', formatTime(alert.resolvedAt)],
                   ]}
                 />
+                <p><strong>Why:</strong> {why(alert)}</p>
+                <p><strong>What to do:</strong> {ADVICE[alert.kind]}</p>
                 <AlertButtons alert={alert} actions={actions} />
               </Card>
               <Card title="What the backend measured">

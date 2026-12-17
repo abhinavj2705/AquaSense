@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { Overview } from './Overview.tsx';
+import { Incidents, sensorHealth } from './Incidents.tsx';
+import { Tanks } from '../tanks/Tanks.tsx';
+import { tankStatuses } from '../tanks/tanks.ts';
 import { RaiseTicket } from '../complaints/RaiseTicket.tsx';
 import { useUser } from '../auth/AuthGate.tsx';
 import { api } from '../../shared/api/index.ts';
@@ -11,6 +14,7 @@ import { Async, Badge, Breakdown, Card, EmptyState, PageHeader, StatCard, Table 
 import { formatAge, formatNumber, formatTime, pageCount, REGISTRATION } from '../../shared/lib/format.ts';
 import { isSimulated } from '../simulator/simulator.ts';
 import { useApi } from '../../shared/lib/useApi.ts';
+import { KIND_LABELS } from '../alerts/kinds.ts';
 
 /** Flow and pressure for one sensor among the latest readings. */
 function Monitoring({ readings }: { readings: Reading[] }) {
@@ -45,7 +49,7 @@ function Monitoring({ readings }: { readings: Reading[] }) {
 }
 
 const GUIDE = [
-  ['map', 'Look at the map', 'Red points have a suspected leak.'],
+  ['map', 'Look at the map', 'Coloured points need attention. Try the 3D view.'],
   ['alerts', 'Handle alerts', 'Acknowledge, then resolve once checked.'],
   ['complaints', 'Handle tickets', 'Send a worker and verify the result.'],
   ['analytics', 'Study trends', 'Flow, pressure and estimated loss.'],
@@ -88,6 +92,8 @@ export function Dashboard() {
   const alerts = useApi(() => api.alerts({ zoneId, limit: 100 }), zoneId);
   const readings = useApi(() => api.readings({ zoneId, limit: 30 }), zoneId);
   const events = useApi(() => api.events({ zoneId, limit: 5 }), zoneId);
+  // Tank trends need more history than the latest-readings table.
+  const history = useApi(() => api.readings({ zoneId, limit: 100 }), zoneId);
   const server = useApi(api.health);
   const database = useApi(api.ready);
 
@@ -99,7 +105,8 @@ export function Dashboard() {
   const inSensors = sensors.data?.data ?? [];
   const open = alerts.data && inAlerts.filter((a) => a.status !== 'resolved').length;
   const resolved = alerts.data && inAlerts.filter((a) => a.status === 'resolved').length;
-  const all = [zones, sensors, alerts, readings, events, server, database];
+  const all = [zones, sensors, alerts, readings, events, history, server, database];
+  const tanks = tankStatuses(inSensors, history.data?.data ?? [], inAlerts);
   const health = database.error
     ? { value: server.error ? 'Offline' : 'Degraded', hint: server.error ? 'Backend not reachable' : 'Backend up, database unavailable' }
     : database.data
@@ -119,8 +126,8 @@ export function Dashboard() {
         </select>
         <button onClick={() => all.forEach((r) => r.refresh())}>Refresh</button>
       </PageHeader>
+      {alerts.data && <Incidents alerts={inAlerts} />}
       <Guide role={role} />
-      <RaiseTicket />
       <Overview role={role} zoneId={zoneId} />
       {/* The system overview stays clean; each reading still shows its source below. */}
       {simulated && role !== 'SUPER_ADMIN' && (
@@ -129,9 +136,12 @@ export function Dashboard() {
       <div className="grid-cards">
         <StatCard href="#/zones" icon="zones" label="Pipeline zones" value={zones.data ? (zoneId ? 1 : pageCount(zones.data)) : '—'} hint={stale(zones) ?? (zoneId ? 'Selected zone' : undefined)} />
         <StatCard href="#/sensors" icon="sensors" label="Registered sensors" value={sensors.data ? pageCount(sensors.data) : '—'} hint={stale(sensors)} />
-        <StatCard href="#/alerts" icon="alerts" warn={!!open} label="Open suspected leaks" value={open ?? '—'}
+        <StatCard href="#/alerts" icon="alerts" warn={!!open} label="Open incidents" value={open ?? '—'}
           hint={stale(alerts) ?? (alerts.data ? `Latest alerts checked: ${alerts.data.data.length}` : undefined)} />
         <StatCard href="#/alerts" icon="check" label="Resolved alerts" value={resolved ?? '—'} hint="Among the latest alerts" />
+        <StatCard href="#/map" icon="drop" warn={tanks.some((t) => t.severity !== 'normal')} label="Tanks at risk"
+          value={sensors.data && alerts.data ? tanks.filter((t) => t.severity !== 'normal').length : '—'}
+          hint={tanks.length ? `of ${tanks.length} monitored` : 'No tank configured'} />
         <StatCard icon="analytics" label="System health" value={health.value} hint={zoneId ? `Whole system · ${health.hint}` : health.hint} />
       </div>
 
@@ -163,7 +173,12 @@ export function Dashboard() {
         }
       </Async>
 
+      <Tanks sensors={inSensors} readings={history.data?.data ?? []} alerts={inAlerts} />
+
       <div className="grid-two">
+        <Card title="Sensor health">
+          <Breakdown ready={!!sensors.data} rows={sensorHealth(inSensors)} />
+        </Card>
         <Card title="Alert status">
           <Breakdown ready={!!alerts.data} rows={(['active', 'acknowledged', 'resolved'] as const).map((s) => ({ label: s, value: inAlerts.filter((a) => a.status === s).length, warn: s === 'active' }))} />
         </Card>
@@ -174,7 +189,7 @@ export function Dashboard() {
       </div>
 
       <div className="grid-two">
-        <Card title="Suspected leak alerts">
+        <Card title="Open alerts">
           <Async result={alerts}>
             {({ data }) => {
               const rows = data.filter((a) => a.status !== 'resolved').slice(0, 5);
@@ -185,6 +200,7 @@ export function Dashboard() {
                   rows={rows}
                   columns={[
                     { header: 'Status', cell: (a) => <Badge status={a.status} /> },
+                    { header: 'Type', cell: (a) => KIND_LABELS[a.kind] },
                     { header: 'Device', cell: (a) => a.deviceId },
                     { header: 'Raised', cell: (a) => formatAge(a.createdAt) },
                     { header: '', cell: (a) => <a href={`#/alerts/${a.id}`}>Review</a> },
@@ -233,6 +249,7 @@ export function Dashboard() {
           }
         </Async>
       </Card>
+      <RaiseTicket />
     </>
   );
 }

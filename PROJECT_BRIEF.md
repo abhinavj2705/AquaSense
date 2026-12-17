@@ -16,6 +16,8 @@ It is a hackathon prototype: no physical sensors, not an official service.
 2. Sign In → Super Admin. Or Create Account → pick a name and role.
 3. **Simulator**: choose `MH-104`, mode "High flow + low pressure", Start.
 4. **Live map**: MH-104 turns red. Open the alert, acknowledge, resolve.
+   For tanks: simulator sensor `K-02`, mode "Blockage with water still coming
+   in", then open the dashboard and the map in 3D.
 5. Sign out, enter as Citizen, raise a ticket with a photo.
 6. As Admin assign the worker; as Field Worker complete it; as Admin verify.
 

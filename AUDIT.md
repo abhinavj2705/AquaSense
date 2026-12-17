@@ -8,7 +8,9 @@ and some of it is out of date.
 | Check | Result |
 |---|---|
 | Typecheck, build | exit 0 |
-| Tests | root 2/2, backend 186/186, frontend 34/34 |
+| Tests | root 2/2, backend 191/191, frontend 39/39 |
+| Tank and blockage scenario | run in the demo: critical suspected blockage raised, shown on dashboard, 2D, 3D and alert page |
+| Layout with 2D/3D map | no sideways overflow at 375 and 768 px in the browser pane |
 | Smoke check (demo) | passed |
 | `npm audit`, backend and frontend | 0 vulnerabilities |
 | Demo in a browser | new account as Field Worker lands on its page; all five roles raised a ticket |
@@ -39,6 +41,9 @@ and some of it is out of date.
 ## Missing
 
 - Error screen for a crashed page: a rendering bug would show a blank page.
+- Verified GIS data: the 3D view has no real coordinates, depths, diameters or distances.
+- Real tank and downstream sensors; values come only from the simulator.
+- Workers and residents have no map or tank view, by design.
 - Deployment setup, CI and graceful server shutdown.
 - Contact details on the Terms and Privacy pages are placeholders.
 - Device heartbeat, so no true online/offline status.

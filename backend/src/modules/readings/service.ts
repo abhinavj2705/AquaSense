@@ -23,6 +23,8 @@ import type {
   ReadingDetection,
   ReadingOutcome,
   Sensor,
+  SuspectedAlert,
+  TankSeverity,
 } from '../../types/domain';
 import { baselineSource } from '../../utils/baselineSource';
 import {
@@ -34,6 +36,7 @@ import {
   outcomeOf,
 } from './detection';
 import { detectionEventId, readingDocumentId, suspectedAlertId } from './ids';
+import { assessTank, SEVERITY_ORDER, TANK_STREAK } from './tank';
 import type { IngestReadingInput } from './schema';
 import { storedZoneSchema } from '../zones/schema';
 import type {
@@ -115,6 +118,8 @@ function mapReading(id: string, data: Record<string, unknown>): Reading {
     ingestedAt: toIso(data['ingestedAt']),
     clientReadingId: (data['clientReadingId'] as string | null | undefined) ?? null,
     detection: mapDetection(data['detection']),
+    tankLevelPct: typeof data['tankLevelPct'] === 'number' ? data['tankLevelPct'] : null,
+    downstreamFlowRate: typeof data['downstreamFlowRate'] === 'number' ? data['downstreamFlowRate'] : null,
   };
 }
 
@@ -143,6 +148,7 @@ function sensorFromData(id: string, data: Record<string, unknown>): Sensor {
     zoneName: String(data['zoneName'] ?? ''),
     type: (data['type'] as Sensor['type'] | undefined) ?? 'combined',
     status: (data['status'] as Sensor['status'] | undefined) ?? 'online',
+    tank: (data['tank'] as Sensor['tank'] | undefined) ?? null,
     lastSeenAt: toIso(data['lastSeenAt']),
     createdAt: toIso(data['createdAt']),
     updatedAt: toIso(data['updatedAt']),
@@ -249,6 +255,8 @@ function assertSameMeasurement(input: IngestReadingInput, data: Record<string, u
   if (
     data['flowRate'] !== input.flowRate ||
     data['pressure'] !== input.pressure ||
+    (data['tankLevelPct'] ?? undefined) !== input.tankLevelPct ||
+    (data['downstreamFlowRate'] ?? undefined) !== input.downstreamFlowRate ||
     storedAt !== sentAt
   ) {
     throw new HttpError(
@@ -384,11 +392,49 @@ async function ingestWithTransaction(
         baselineMaxAgeMs,
       });
 
+      // Tank and blockage rules, only where someone configured a tank.
+      const stored = stateSnap.data() ?? {};
+      const sameZone = stored['zoneId'] === sensorModel.zoneId;
+      let tankAlertId = sameZone ? ((stored['tankAlertId'] as string | null | undefined) ?? null) : null;
+      let tankSeverity = sameZone ? ((stored['tankSeverity'] as TankSeverity | undefined) ?? 'normal') : 'normal';
+      const sample = {
+        flowRate: input.flowRate,
+        tankLevelPct: input.tankLevelPct ?? null,
+        downstreamFlowRate: input.downstreamFlowRate ?? null,
+      };
+      const assessment = sensorModel.tank
+        ? assessTank(
+            [
+              sample,
+              ...priorSnap.docs.slice(0, TANK_STREAK - 1).map((doc) => mapReading(doc.id, doc.data())),
+            ],
+            sensorModel.tank,
+          )
+        : null;
+      let tankCreate: SuspectedAlert['id'] | null = null;
+      let tankEscalate: string | null = null;
+      if (assessment && assessment.severity !== 'normal') {
+        const worse = SEVERITY_ORDER.indexOf(assessment.severity) > SEVERITY_ORDER.indexOf(tankSeverity);
+        const open = tankAlertId ? (await tx.get(db.collection(ALERTS).doc(tankAlertId))).data() : undefined;
+        const isOpen = open?.['status'] === 'active' || open?.['status'] === 'acknowledged';
+        if (isOpen) {
+          if (worse) tankEscalate = tankAlertId;
+        } else if (!tankAlertId || worse) {
+          // A resolved alert comes back only if things got worse.
+          tankAlertId = tankCreate = `tank-${readingId}`;
+        }
+        if (worse) tankSeverity = assessment.severity;
+      } else if (assessment) {
+        tankAlertId = null;
+        tankSeverity = 'normal';
+      }
+
       const recordedAt = input.recordedAt
         ? Timestamp.fromDate(new Date(input.recordedAt))
         : null;
 
-      const outcome = outcomeOf(decision);
+      const leakOutcome = outcomeOf(decision);
+      const outcome = tankCreate ? { ...leakOutcome, alertId: tankCreate } : leakOutcome;
       const readingData: Record<string, unknown> = {
         sensorId: sensorModel.id,
         deviceId: sensorModel.deviceId,
@@ -403,10 +449,44 @@ async function ingestWithTransaction(
         clientReadingId,
         detection: decision.detection,
         outcome,
+        ...(input.tankLevelPct !== undefined && { tankLevelPct: input.tankLevelPct }),
+        ...(input.downstreamFlowRate !== undefined && { downstreamFlowRate: input.downstreamFlowRate }),
       };
 
       tx.create(readingRef, readingData);
-      tx.set(stateRef, decision.state);
+      tx.set(stateRef, { ...decision.state, tankAlertId, tankSeverity });
+      if (assessment && (tankCreate || tankEscalate)) {
+        const kind = assessment.reasons.includes('FLOW_RESTRICTED') && assessment.severity !== 'emergency'
+          ? 'suspected_blockage'
+          : 'overflow_risk';
+        const found = {
+          kind,
+          severity: assessment.severity,
+          reasons: assessment.reasons,
+          observed: { flowRate: input.flowRate, pressure: input.pressure },
+          tankLevelPct: input.tankLevelPct ?? null,
+          readingId,
+          updatedAt: ingestedAt,
+        };
+        if (tankEscalate) tx.update(db.collection(ALERTS).doc(tankEscalate), found);
+        else {
+          tx.create(db.collection(ALERTS).doc(tankCreate!), {
+            ...found,
+            sensorId: sensorModel.id,
+            deviceId: sensorModel.deviceId,
+            zoneId: sensorModel.zoneId,
+            detectionEventId: '',
+            status: 'active',
+            confirmed: false,
+            thresholds: decision.detection.thresholds,
+            baseline: decision.detection.baseline,
+            streak: TANK_STREAK,
+            createdAt: ingestedAt,
+            acknowledgedAt: null,
+            resolvedAt: null,
+          });
+        }
+      }
       tx.update(sensor.ref, { lastSeenAt: ingestedAt, updatedAt: ingestedAt });
 
       if (decision.event) {
@@ -429,7 +509,7 @@ async function ingestWithTransaction(
         duplicate: false,
         ...outcome,
         eventCreated: decision.event !== null,
-        alertCreated: decision.alert !== null,
+        alertCreated: decision.alert !== null || tankCreate !== null,
         detection: decision.detection,
       };
     });

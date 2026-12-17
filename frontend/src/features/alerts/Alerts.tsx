@@ -9,6 +9,7 @@ import { hashStore } from '../../shared/lib/hash.ts';
 import { useAlertActions } from './useAlertActions.ts';
 import { useApi } from '../../shared/lib/useApi.ts';
 import { AlertDetail } from './AlertDetail.tsx';
+import { KIND_LABELS, SEVERITY_LABELS } from './kinds.ts';
 
 const FILTERS: (AlertStatus | 'all')[] = ['all', 'active', 'acknowledged', 'resolved'];
 
@@ -24,7 +25,7 @@ function AlertList() {
 
   return (
     <>
-      <PageHeader title="Alerts" subtitle="Suspected leaks — not confirmed until inspected">
+      <PageHeader title="Alerts" subtitle="Leaks, blockages and tank risks. All suspected until inspected.">
         {FILTERS.map((f) => (
           <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>{f}</button>
         ))}
@@ -40,7 +41,7 @@ function AlertList() {
               {rows.length === 0 ? (
                 <EmptyState
                   title={filter === 'all' ? 'No alerts' : `No ${filter} alerts`}
-                  hint="Alerts appear when the backend suspects a leak."
+                  hint="Alerts appear when the backend suspects a problem."
                 />
               ) : (
                 <Table
@@ -49,7 +50,7 @@ function AlertList() {
                     { header: 'Alert ID', cell: (a) => <a href={`#/alerts/${a.id}`} title={a.id}><code>{shortId(a.id)}</code></a> },
                     { header: 'Status', cell: (a) => <Badge status={a.status} /> },
                     { header: 'Actions', cell: (a) => <AlertButtons alert={a} actions={actions} /> },
-                    { header: 'Type', cell: (a) => `Suspected leak · ${reasonText(a.reasons)}` },
+                    { header: 'Type', cell: (a) => `${KIND_LABELS[a.kind]}${a.severity ? ` (${SEVERITY_LABELS[a.severity]})` : ''} · ${reasonText(a.reasons)}` },
                     { header: 'Sensor', cell: (a) => (sensorName(a.sensorId) ? `${sensorName(a.sensorId)} (${a.deviceId})` : a.deviceId) },
                     { header: 'Pipeline zone', cell: (a) => zoneName(a.zoneId) },
                     { header: 'Created', cell: (a) => formatTime(a.createdAt) },

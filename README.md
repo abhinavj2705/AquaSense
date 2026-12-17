@@ -329,3 +329,20 @@ npm run smoke
   `frontend/`.
 - Deploying the Firestore rules replaces the project's whole ruleset.
 - The default rate limits are low and in memory, per server instance.
+
+## Map, tanks and simulator scenarios
+
+- **2D / 3D map.** Both draw the one dataset in `backend/assets/network-map.json`
+  (from the supplied schematic). The 3D view is an orthographic SVG projection of
+  those same paths: no 3D library, no WebGL. It has no real coordinates, depths,
+  diameters or distances; thickness and depth are illustrative. Verified GIS data
+  would replace the drawing coordinates in that file and `features/map/geometry.ts`.
+- **Tanks.** A sensor may be registered with warning, critical and emergency levels
+  (and capacity if known). Its device may send `tankLevelPct` and
+  `downstreamFlowRate`. Rules are in `backend/src/modules/readings/tank.ts`:
+  three readings in a row; blockage is downstream below 60% of inflow; a rising
+  tank escalates it. Alerts are "suspected" and nothing controls valves or pumps.
+- **Simulator.** Normal, gradual and sudden pressure drop, blockage, rising tank,
+  overflow risk, recovery and disconnected. All go through the ingestion API. In
+  the demo, choose `K-02` for the tank scenarios. To reset, switch to Recovery,
+  resolve the alert, or restart the demo.

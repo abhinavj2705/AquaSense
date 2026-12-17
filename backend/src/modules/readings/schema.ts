@@ -9,6 +9,9 @@ export const ingestReadingSchema = z
     deviceId: z.string().trim().min(1).max(100).optional(),
     flowRate: finiteNonNegative.max(1_000_000),
     pressure: finiteNonNegative.max(10_000),
+    // Optional: sent only by devices that have these sensors.
+    tankLevelPct: z.number().min(0).max(100).optional(),
+    downstreamFlowRate: finiteNonNegative.max(1_000_000).optional(),
     // Optional device-measured time. Server ingestion time is never accepted
     // from the client (unknown fields are rejected by strictObject).
     recordedAt: z.iso.datetime({ offset: true }).optional(),

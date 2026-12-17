@@ -41,7 +41,9 @@ function mapAlert(id: string, data: Record<string, unknown>): SuspectedAlert {
     zoneId: String(data['zoneId'] ?? ''),
     detectionEventId: String(data['detectionEventId'] ?? ''),
     status: (data['status'] as AlertStatus | undefined) ?? 'active',
-    kind: 'suspected_leak',
+    kind: (data['kind'] as SuspectedAlert['kind'] | undefined) ?? 'suspected_leak',
+    severity: (data['severity'] as SuspectedAlert['severity'] | undefined) ?? null,
+    tankLevelPct: typeof data['tankLevelPct'] === 'number' ? data['tankLevelPct'] : null,
     confirmed: false,
     reasons: Array.isArray(data['reasons']) ? (data['reasons'] as SuspectedAlert['reasons']) : [],
     observed: {

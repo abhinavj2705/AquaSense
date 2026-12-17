@@ -19,6 +19,7 @@ function mapSensor(id: string, data: Record<string, unknown>): Sensor {
     zoneName: String(data['zoneName'] ?? ''),
     type: (data['type'] as Sensor['type'] | undefined) ?? 'combined',
     status: (data['status'] as SensorStatus | undefined) ?? 'online',
+    tank: (data['tank'] as Sensor['tank'] | undefined) ?? null,
     lastSeenAt: toIso(data['lastSeenAt']),
     createdAt: toIso(data['createdAt']),
     updatedAt: toIso(data['updatedAt']),

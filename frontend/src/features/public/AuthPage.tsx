@@ -19,14 +19,25 @@ export function AuthPage({ mode }: { mode: 'signin' | 'register' }) {
   const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
   const [message, setMessage] = useState('');
 
+  const [offline, setOffline] = useState(false);
   useEffect(() => {
-    api
-      .ready()
-      .then(async ({ data }) => setDemo(data.storage === 'in-memory' ? (await api.demoPersonas()).data : null))
-      .catch(() => {
-        setDemo(null);
-        setMessage('The server cannot be reached. Sign-in will not work until it is running.');
-      });
+    let timer: number | undefined;
+    let left = false;
+    // Keeps trying, so the page recovers by itself once the server is started.
+    const check = () =>
+      api
+        .ready()
+        .then(async ({ data }) => {
+          const personas = data.storage === 'in-memory' ? (await api.demoPersonas()).data : null;
+          if (!left) { setDemo(personas); setOffline(false); }
+        })
+        .catch(() => {
+          if (left) return;
+          setOffline(true);
+          timer = window.setTimeout(check, 3000);
+        });
+    void check();
+    return () => { left = true; window.clearTimeout(timer); };
   }, []);
 
   // The demo server does not accept Google tokens, so it is not offered there.
@@ -83,6 +94,11 @@ export function AuthPage({ mode }: { mode: 'signin' | 'register' }) {
           <button className="google" disabled={!google || busy} onClick={() => attempt(signInWithGoogle)}>
             <span aria-hidden="true">G</span> {register ? 'Sign up with Google' : 'Sign in with Google'}
           </button>
+        )}
+        {offline && (
+          <p role="alert" className="notice critical">
+            The server is not running. Start it with <code>npm run dev:demo</code>, or double-click <code>start-demo.cmd</code>. This page reconnects by itself.
+          </p>
         )}
         {demo === null && !google && <p className="muted">Google sign-in is not set up on this installation yet.</p>}
         <ol className="journey">

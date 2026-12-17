@@ -3,7 +3,7 @@ import type { ActionState } from './alertActions.ts';
 import { alertActions } from './useAlertActions.ts';
 
 export const reasonText = (reasons: Alert['reasons']): string =>
-  reasons.map((r) => r.replace('_', ' ').toLowerCase()).join(', ');
+  reasons.map((r) => r.replaceAll('_', ' ').toLowerCase()).join(', ');
 
 export function AlertButtons({ alert, actions }: { alert: Alert; actions: ActionState }) {
   const pending = actions.pending[alert.id];

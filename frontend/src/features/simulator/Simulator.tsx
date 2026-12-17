@@ -8,7 +8,7 @@ import { MODES, settingsForZone, type LogEntry, type Mode, type Settings } from 
 import { useApi } from '../../shared/lib/useApi.ts';
 import { simulator, useSimulator } from './useSimulator.ts';
 
-const NUMBERS: { key: Exclude<keyof Settings, 'mode'>; label: string; min: number; max: number }[] = [
+const NUMBERS: { key: Exclude<keyof Settings, 'mode' | 'hasTank'>; label: string; min: number; max: number }[] = [
   { key: 'normalFlow', label: 'Normal flow (L/min)', min: 0, max: 1_000_000 },
   { key: 'highFlow', label: 'High flow (L/min)', min: 0, max: 1_000_000 },
   { key: 'normalPressure', label: 'Normal pressure (bar)', min: 0, max: 10_000 },
@@ -25,7 +25,8 @@ function Controls({ sensors, zones }: { sensors: Sensor[]; zones: Zone[] }) {
   function choose(deviceId: string) {
     const sensor = sensors.find((s) => s.deviceId === deviceId);
     const zone = zones.find((z) => z.id === sensor?.zoneId);
-    simulator.configure(zone ? settingsForZone(zone.expectedFlowRate, zone.expectedPressure) : {}, deviceId);
+    const limits = zone ? settingsForZone(zone.expectedFlowRate, zone.expectedPressure) : {};
+    simulator.configure({ ...limits, hasTank: !!sensor?.tank }, deviceId);
   }
 
   return (
@@ -45,6 +46,9 @@ function Controls({ sensors, zones }: { sensors: Sensor[]; zones: Zone[] }) {
           </select>
         </Field>
       </div>
+      {['blockage', 'tank-rising', 'overflow'].includes(sim.settings.mode) && sim.deviceId && !sim.settings.hasTank && (
+        <p className="notice">This sensor has no tank configured, so no tank alert will be raised. Choose one that does.</p>
+      )}
       {/* Keyed so the inputs pick up the defaults of a newly chosen sensor. */}
       <div className="fields" key={sim.deviceId}>
         {NUMBERS.map((n) => (

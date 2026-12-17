@@ -52,6 +52,15 @@ async function main(): Promise<void> {
   // Matches a marker on the live map, so simulating it changes the map.
   await createSensor({ deviceId: 'MH-104', name: 'Manhole MH-104 (simulated)', zoneId: zoneIds[0]!, type: 'combined' });
 
+  // A holding tank to show blockage and overflow monitoring. Simulated values only.
+  await createSensor({
+    deviceId: 'K-02',
+    name: 'Holding tank K-02 (simulated)',
+    zoneId: zoneIds[0]!,
+    type: 'combined',
+    tank: { warningPct: 70, criticalPct: 85, emergencyPct: 95, capacityLitres: 5000 },
+  });
+
   // Demo identities instead of Google sign-in. They exist only in this server;
   // the app behind them applies the same account, role and region rules.
   const [north, harbour] = zoneIds as [string, string];
