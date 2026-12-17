@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "demo": "tsx test/support/demoServer.ts",
+    "seed:firebase": "tsx test/support/seedFirebase.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.test.json",
