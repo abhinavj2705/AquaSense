@@ -192,6 +192,10 @@ role. These are not Google sign-in and do not exist in the real server.
 To run one side only: `npm run dev` inside `backend/` (port 3000) or
 `frontend/` (port 5173, proxies `/api`).
 
+Setting `DEMO_MODE=true` in `backend/.env` makes `npm run dev` start the demo even when Firebase credentials exist; remove the line to use Firebase.
+
+The demo starts with simulated sample data: 4 zones, 23 sensors with readings, open and resolved alerts, tickets in every status, accounts, sign-ins and audit entries. It resets on restart.
+
 ## Environment variables
 
 Demo mode needs none. Never commit `.env` files or key files.

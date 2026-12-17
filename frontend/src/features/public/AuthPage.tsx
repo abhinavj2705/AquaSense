@@ -8,6 +8,9 @@ const failure = (error: unknown) => {
   if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
     return 'Sign-in cancelled.';
   }
+  if (code === 'auth/configuration-not-found' || code === 'auth/operation-not-allowed') {
+    return 'Google sign-in is not switched on for this Firebase project yet. For the demo, set DEMO_MODE=true in backend/.env and restart.';
+  }
   if (code === 'auth/popup-blocked') return 'Your browser blocked the sign-in window. Allow pop-ups and try again.';
   return error instanceof Error ? error.message : 'Sign-in failed.';
 };

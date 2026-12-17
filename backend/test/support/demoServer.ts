@@ -29,46 +29,30 @@ async function main(): Promise<void> {
   const { createApp } = require('../../src/app') as typeof import('../../src/app');
   const { createZone } =
     require('../../src/modules/zones/service') as typeof import('../../src/modules/zones/service');
-  const { createSensor } =
-    require('../../src/modules/sensors/service') as typeof import('../../src/modules/sensors/service');
+  const { seedDemoData, seedTicketsFor } = require('./demoData') as typeof import('./demoData');
   const { HttpError } =
     require('../../src/utils/httpError') as typeof import('../../src/utils/httpError');
 
-  // Configuration only. No readings, events or alerts are seeded.
-  const zoneIds: string[] = [];
-  for (const [zoneName, deviceId, sensorName] of [
-    ['North Reservoir Main', 'SIM-NORTH-01', 'North inlet (simulated)'],
-    ['Harbour District', 'SIM-HARBOUR-01', 'Harbour branch (simulated)'],
-  ] as const) {
+  const zones: { id: string; name: string }[] = [];
+  for (const name of ['Kengeri', 'Banashankari', 'Kumbalgodu', 'Challaghatta']) {
     const zone = await createZone({
-      name: zoneName,
+      name,
       expectedFlowRate: { min: 10, max: 50, unit: 'L/min' },
       expectedPressure: { min: 1, max: 4, unit: 'bar' },
       status: 'active',
     });
-    zoneIds.push(zone.id);
-    await createSensor({ deviceId, name: sensorName, zoneId: zone.id, type: 'combined' });
+    zones.push({ id: zone.id, name });
   }
-  // Matches a marker on the live map, so simulating it changes the map.
-  await createSensor({ deviceId: 'MH-104', name: 'Manhole MH-104 (simulated)', zoneId: zoneIds[0]!, type: 'combined' });
-
-  // A holding tank to show blockage and overflow monitoring. Simulated values only.
-  await createSensor({
-    deviceId: 'K-02',
-    name: 'Holding tank K-02 (simulated)',
-    zoneId: zoneIds[0]!,
-    type: 'combined',
-    tank: { warningPct: 70, criticalPct: 85, emergencyPct: 95, capacityLitres: 5000 },
-  });
+  const zoneIds = zones.map((z) => z.id);
 
   // Demo identities instead of Google sign-in. They exist only in this server;
   // the app behind them applies the same account, role and region rules.
-  const [north, harbour] = zoneIds as [string, string];
+  const [kengeri, banashankari, kumbalgodu, challaghatta] = zoneIds as [string, string, string, string];
   const personas = [
     ['super-admin', 'Super Admin', 'SUPER_ADMIN', 'APPROVED', []],
-    ['admin', 'Admin (North region)', 'ADMIN', 'APPROVED', [north]],
-    ['region-officer', 'Region Officer (Harbour region)', 'REGION_OFFICER', 'APPROVED', [harbour]],
-    ['worker', 'Field Worker', 'WORKER', 'APPROVED', [north, harbour]],
+    ['admin', 'Admin (Kengeri region)', 'ADMIN', 'APPROVED', [kengeri, kumbalgodu]],
+    ['region-officer', 'Region Officer (Banashankari region)', 'REGION_OFFICER', 'APPROVED', [banashankari, challaghatta]],
+    ['worker', 'Field Worker', 'WORKER', 'APPROVED', zoneIds],
     ['citizen', 'Citizen', 'CITIZEN', 'APPROVED', []],
     ['applicant', 'New applicant (pending)', null, 'PENDING', []],
     ['rejected', 'Rejected applicant', null, 'REJECTED', []],
@@ -77,6 +61,8 @@ async function main(): Promise<void> {
   for (const [id, name, role, status, zones] of personas) {
     db.seed(`users/demo-${id}`, { email: `${id}@demo.invalid`, name, role, status, zoneIds: [...zones] });
   }
+
+  await seedDemoData(db, zones);
 
   const demo = express();
   // Tells the UI this is not Firestore.
@@ -101,8 +87,9 @@ async function main(): Promise<void> {
       const email = `${uid.slice(5, 13)}@demo.invalid`;
       const role = ['CITIZEN', 'WORKER', 'REGION_OFFICER', 'ADMIN'].find((r) => r === body.role);
       if (role) {
-        const zones = role === 'CITIZEN' ? [] : [...zoneIds];
-        db.seed(`users/${uid}`, { email, name: applicant, role, status: 'APPROVED', zoneIds: zones });
+        const held = role === 'CITIZEN' ? [] : [...zoneIds];
+        db.seed(`users/${uid}`, { email, name: applicant, role, status: 'APPROVED', zoneIds: held });
+        seedTicketsFor(db, zones, uid, applicant, role);
       }
       identities.set(token, { uid, email, name: applicant, authTime: Date.now() / 1000 });
       res.json({ data: { token } });

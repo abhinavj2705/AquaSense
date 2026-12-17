@@ -185,7 +185,7 @@ function Network({ map }: { map: NetworkMap }) {
           )
         )}
       </div>
-      <Tanks sensors={allSensors} readings={allReadings} alerts={allAlerts} />
+      <Tanks sensors={allSensors} alerts={allAlerts} />
     </>
   );
 }

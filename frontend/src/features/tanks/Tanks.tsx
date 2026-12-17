@@ -1,4 +1,6 @@
+import { api } from '../../shared/api/index.ts';
 import type { Alert, Reading, Sensor } from '../../shared/api/types.ts';
+import { useApi } from '../../shared/lib/useApi.ts';
 import { LineChart } from '../../shared/components/charts.tsx';
 import { Card } from '../../shared/components/ui.tsx';
 import { formatNumber, formatTime } from '../../shared/lib/format.ts';
@@ -6,15 +8,26 @@ import { SEVERITY_LABELS } from '../alerts/kinds.ts';
 import { tankStatuses } from './tanks.ts';
 
 /** Water level of every configured tank, with its thresholds and history. */
-export function Tanks({ sensors, readings, alerts }: { sensors: Sensor[]; readings: Reading[]; alerts: Alert[] }) {
-  const tanks = tankStatuses(sensors, readings, alerts);
+export function Tanks({ sensors, alerts }: { sensors: Sensor[]; alerts: Alert[] }) {
+  const tanks = sensors.filter((s) => s.tank);
   if (tanks.length === 0) return null;
   return (
     <>
       <h2>Holding tanks</h2>
       <div className="grid-two">
-        {tanks.map((t) => (
-          <Card key={t.sensor.id} title={t.sensor.name}>
+        {tanks.map((s) => <TankCard key={s.id} sensor={s} alerts={alerts} />)}
+      </div>
+    </>
+  );
+}
+
+/** Loads its own history, so other sensors' readings cannot crowd it out. */
+function TankCard({ sensor, alerts }: { sensor: Sensor; alerts: Alert[] }) {
+  const own = useApi(() => api.readings({ sensorId: sensor.id, limit: 30 }), sensor.id);
+  const readings: Reading[] = own.data?.data ?? [];
+  const t = tankStatuses([sensor], readings, alerts)[0]!;
+  return (
+          <Card title={t.sensor.name}>
             <p className="row">
               <span className={`severity ${t.severity}`}>{SEVERITY_LABELS[t.severity]}</span>
               <span className="muted">{t.sensor.zoneName}</span>
@@ -53,8 +66,5 @@ export function Tanks({ sensors, readings, alerts }: { sensors: Sensor[]; readin
             )}
             {t.alert && <p><a href={`#/alerts/${t.alert.id}`}>Open the alert →</a></p>}
           </Card>
-        ))}
-      </div>
-    </>
   );
 }

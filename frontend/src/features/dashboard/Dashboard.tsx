@@ -173,7 +173,7 @@ export function Dashboard() {
         }
       </Async>
 
-      <Tanks sensors={inSensors} readings={history.data?.data ?? []} alerts={inAlerts} />
+      <Tanks sensors={inSensors} alerts={inAlerts} />
 
       <div className="grid-two">
         <Card title="Sensor health">

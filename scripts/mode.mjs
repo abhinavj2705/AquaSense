@@ -1,6 +1,6 @@
 /**
- * Which backend `npm run dev` starts. Demo mode is used only when NO Firebase
- * credential is configured at all. Configured but broken credentials stay in
+ * Which backend `npm run dev` starts. Demo mode is used when asked for, or when
+ * NO Firebase credential is configured at all. Configured but broken credentials stay in
  * Firebase mode and fail visibly; there is never a fallback to demo data.
  */
 export function chooseMode({ forceDemo = false, env = {}, dotenv = {} }) {
@@ -9,11 +9,14 @@ export function chooseMode({ forceDemo = false, env = {}, dotenv = {} }) {
     throw new Error('NODE_ENV=production: "npm run dev" is for local development only.');
   }
   const configured = ['GOOGLE_APPLICATION_CREDENTIALS', 'FIREBASE_SERVICE_ACCOUNT'].some(read);
-  const demo = forceDemo || !configured;
+  const wanted = read('DEMO_MODE') === 'true';
+  const demo = forceDemo || wanted || !configured;
   return {
     demo,
     reason: forceDemo
       ? 'requested with --demo'
+      : wanted
+      ? 'DEMO_MODE=true in backend/.env; remove it to use Firebase'
       : configured
         ? 'Firebase credentials are configured'
         : 'no Firebase credentials are configured',
